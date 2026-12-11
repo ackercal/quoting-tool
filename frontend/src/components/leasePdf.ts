@@ -50,6 +50,8 @@ export function buildLeaseProposal(quote: QuoteResult): jsPDF {
     head: [['Item', 'Description', 'Unit Price', 'Qty', 'Term', 'Year 1', `${years}-Year Total`]],
     body: rows.map(r => [r.item + (r.discounted ? '  (-5%)' : ''), r.description, money(r.unitPrice), String(r.quantity), r.term, money(r.year1), money(r.total)]),
     foot: [['Total', '', '', '', '', money(quote.year1_total ?? 0), money(quote.total_contract ?? 0)]],
+    // One continued table: show the Total once, on the final page only (not repeated per page).
+    showFoot: 'lastPage',
     theme: 'plain',
     styles: { fontSize: 8, cellPadding: 5, valign: 'top', textColor: [225, 225, 225], lineColor: [45, 45, 45], lineWidth: 0.5, fillColor: [22, 22, 22] },
     headStyles: { fillColor: ORANGE, textColor: [20, 20, 20], fontStyle: 'bold', fontSize: 8 },
