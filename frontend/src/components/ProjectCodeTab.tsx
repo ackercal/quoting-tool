@@ -453,8 +453,8 @@ function ListView({ sf, sfLoading, reloadSf }: { sf: SalesforceOptions | null; s
 
   function downloadCodes() {
     downloadCsv(
-      `project-codes-${new Date().toISOString().slice(0, 10)}.csv`,
-      ['Project Code', 'Status', 'Customer', 'Project Name', 'Created', 'Status Updated'],
+      `billing-codes-${new Date().toISOString().slice(0, 10)}.csv`,
+      ['Billing Code', 'Status', 'Customer', 'Project Name', 'Created', 'Status Updated'],
       codes.map(c => [c.code, c.status, c.customer || '', c.project_name || '', fmtDate(c.created_at), fmtDate(c.status_updated_at)]),
     )
   }
@@ -485,13 +485,13 @@ function ListView({ sf, sfLoading, reloadSf }: { sf: SalesforceOptions | null; s
 
   return (
     <div>
-      {sectionBar(openCodes, () => setOpenCodes(o => !o), 'Project Code List', 'View and update status.')}
+      {sectionBar(openCodes, () => setOpenCodes(o => !o), 'Billing Code List', 'View and update status.')}
 
       {openCodes && (
         <div style={{ marginTop: 16 }}>
           {!seeded && (
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, padding: '12px 16px', background: 'rgba(255,153,0,0.08)', border: '1px solid rgba(255,153,0,0.3)', borderRadius: 10, marginBottom: 16 }}>
-              <div style={{ fontSize: 13, color: 'var(--gray-800)' }}>No project codes yet. Do a one-time import of the existing Salesforce codes as a starting point — after this, the list only grows from codes generated here.</div>
+              <div style={{ fontSize: 13, color: 'var(--gray-800)' }}>No billing codes yet. Do a one-time import of the existing Salesforce codes as a starting point — after this, the list only grows from codes generated here.</div>
               {isAdmin
                 ? <button onClick={runSeed} disabled={seeding} style={{ fontSize: 13, fontWeight: 600, border: 'none', background: 'var(--orange, #FF9900)', color: '#fff', borderRadius: 8, padding: '7px 14px', cursor: seeding ? 'default' : 'pointer', whiteSpace: 'nowrap' }}>
                     {seeding ? 'Importing…' : 'Import existing codes (one-time)'}
@@ -511,13 +511,13 @@ function ListView({ sf, sfLoading, reloadSf }: { sf: SalesforceOptions | null; s
               <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720 }}>
                 <thead>
                   <tr>
-                    <th style={th}>Project Code</th><th style={th}>Status</th><th style={th}>Customer</th>
+                    <th style={th}>Billing Code</th><th style={th}>Status</th><th style={th}>Customer</th>
                     <th style={th}>Project Name</th><th style={th}>Created</th><th style={th}>Status Updated</th>
                   </tr>
                 </thead>
                 <tbody>
                   {loading && <tr><td style={td} colSpan={6}>Loading…</td></tr>}
-                  {!loading && codes.length === 0 && <tr><td style={{ ...td, color: 'var(--gray-400)' }} colSpan={6}>No project codes match.</td></tr>}
+                  {!loading && codes.length === 0 && <tr><td style={{ ...td, color: 'var(--gray-400)' }} colSpan={6}>No billing codes match.</td></tr>}
                   {!loading && codes.map(c => (
                     <Fragment key={c.id}>
                       <tr onClick={() => setExpanded(expanded === c.id ? null : c.id)} style={{ cursor: 'pointer', background: expanded === c.id ? 'var(--gray-50, #f9f9f9)' : '#fff' }}>
@@ -593,7 +593,7 @@ function SalesforceList({ sf, sfLoading, accountName }: { sf: SalesforceOptions 
   function downloadSf() {
     downloadCsv(
       `salesforce-opportunities-${new Date().toISOString().slice(0, 10)}.csv`,
-      ['Account', 'Opportunity', 'Status', 'Project Code', 'SF Link', 'Value', 'Close Date'],
+      ['Account', 'Opportunity', 'Status', 'Billing Code', 'SF Link', 'Value', 'Close Date'],
       rows.map(o => {
         const status = o.is_closed ? (o.is_won ? 'Closed Won' : 'Closed Lost') : 'Open'
         return [
@@ -623,7 +623,7 @@ function SalesforceList({ sf, sfLoading, accountName }: { sf: SalesforceOptions 
           <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 720 }}>
             <thead>
               <tr>
-                <th style={th}>Account</th><th style={th}>Opportunity</th><th style={th}>Status</th><th style={th}>Project Code</th>
+                <th style={th}>Account</th><th style={th}>Opportunity</th><th style={th}>Status</th><th style={th}>Billing Code</th>
                 <th style={th}>SF Link</th><th style={th}>Value</th><th style={th}>Close Date</th>
               </tr>
             </thead>
@@ -740,11 +740,11 @@ function GenerateView({ sf, sfLoading, sfError, reloadSf, onCreated }: {
     const already = created.existing
     return (
       <div>
-        <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--gray-900)' }}>Generate Project Code</div>
+        <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--gray-900)' }}>Generate Billing Code</div>
         <div style={{ borderBottom: '1px solid var(--gray-200)', margin: '10px 0 24px' }} />
         {already && (
           <div style={{ fontSize: 13, color: 'var(--gray-600)', marginBottom: 10, maxWidth: 460 }}>
-            This account + opportunity already has a project code — a new one can’t be generated. Here it is:
+            This account + opportunity already has a billing code — a new one can’t be generated. Here it is:
           </div>
         )}
         <div style={{ display: 'inline-flex', alignItems: 'center', gap: 14, padding: '12px 16px', border: `1px solid ${already ? 'var(--gray-300)' : '#cdebd6'}`, background: already ? 'var(--gray-100)' : '#f1faf4', borderRadius: 10 }}>
@@ -765,8 +765,8 @@ function GenerateView({ sf, sfLoading, sfError, reloadSf, onCreated }: {
 
   return (
     <div style={{ maxWidth: 560 }}>
-      <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--gray-900)' }}>Generate Project Code</div>
-      <div style={{ fontSize: 13, color: 'var(--gray-500)', marginTop: 2 }}>Create a new customer or internal project code.</div>
+      <div style={{ fontSize: 18, fontWeight: 700, color: 'var(--gray-900)' }}>Generate Billing Code</div>
+      <div style={{ fontSize: 13, color: 'var(--gray-500)', marginTop: 2 }}>Create a new customer or internal billing code.</div>
       <div style={{ borderBottom: '1px solid var(--gray-200)', margin: '10px 0 24px' }} />
 
       <Label>Is this customer work or internal Machina work?</Label>
@@ -874,8 +874,8 @@ export default function ProjectCodeTab() {
     <div className="home-page" style={{ maxWidth: 920 }}>
       <div className="home-header" style={{ marginBottom: 4 }}>
         <div>
-          <div className="home-title">Project Code</div>
-          <div className="home-subtitle">Track and generate project codes.</div>
+          <div className="home-title">Billing Code</div>
+          <div className="home-subtitle">Track and generate billing codes.</div>
         </div>
       </div>
       <div style={{ borderBottom: '1px solid var(--gray-200)', margin: '12px 0 20px' }} />

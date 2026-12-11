@@ -173,9 +173,18 @@ class ProjectCreate(BaseModel):
     internal_notes: Optional[str] = None
     is_active: int = 1
     quote_status: str = "Open"  # 'Open' | 'Closed Won' | 'Not Used'
-    # business model: 'parts' (sell parts) | 'lease' (lease cells)
+    # business model: 'parts' (sell parts) | 'lease' (Edge Factory)
     business_model: str = "parts"
     lease_years: int = 3
+    # Edge Factory mode + dedicated engineering support (lease only)
+    lease_mode: Optional[str] = None            # 'subscription' | 'purchase'
+    support_me_units: Optional[int] = None
+    support_me_years: Optional[int] = None
+    support_rpe_units: Optional[int] = None
+    support_rpe_years: Optional[int] = None
+    support_mfg_units: Optional[int] = None
+    support_mfg_years: Optional[int] = None
+    mfg_install_units: Optional[int] = None
     # authorship & visibility (author is set from identity on create;
     # author/access_tag are editable by an admin on update)
     author_email: Optional[str] = None
@@ -183,6 +192,8 @@ class ProjectCreate(BaseModel):
     access_tag: str = "all"
     # linked project code (from the Project Code tab)
     project_code: Optional[str] = None
+    # Machina branch this quote is for: 'Bellator' | 'Rebellis' | 'Labs'
+    machina_branch: Optional[str] = None
 
 
 class ProjectUpdate(ProjectCreate):
@@ -289,6 +300,11 @@ def list_projects(user: dict = Depends(current_user)):
         proj["parts_count"] = conn.execute(
             "SELECT COUNT(*) FROM parts WHERE project_id=?", (proj["id"],)
         ).fetchone()[0]
+        # Deployed RoboCraftsman cells (robot kind only) — shown on Edge Factory cards.
+        proj["lease_cell_count"] = conn.execute(
+            "SELECT COALESCE(SUM(quantity),0) FROM lease_items WHERE project_id=? AND kind='robot'",
+            (proj["id"],),
+        ).fetchone()[0]
 
         # Frozen quote comes from the active snapshot; a project is "stale" when its
         # snapshot was computed under a different pricing version than what's live now.
@@ -319,14 +335,26 @@ def list_projects(user: dict = Depends(current_user)):
 @app.post("/projects", status_code=201)
 def create_project(data: ProjectCreate, user: dict = Depends(current_user)):
     conn = get_conn()
+    is_lease = data.business_model == "lease"
+    lease_mode = data.lease_mode if data.lease_mode in ("subscription", "purchase") else "subscription"
+    # New Edge Factory quotes default to 1 unit of RPE support for 1 year, satisfying the
+    # year-1 support requirement (the user can change or move it to ME).
+    def _sup(v, default):
+        return int(v) if v is not None else (default if is_lease else 0)
+    me_u  = _sup(data.support_me_units, 0);  me_y  = _sup(data.support_me_years, 0)
+    rpe_u = _sup(data.support_rpe_units, 1); rpe_y = _sup(data.support_rpe_years, 1)
+    mfg_u = _sup(data.support_mfg_units, 0); mfg_y = _sup(data.support_mfg_years, 0)
+    mfg_install = int(data.mfg_install_units) if data.mfg_install_units is not None else 0
     c = conn.execute(
         """INSERT INTO projects
            (name,quantity_of_assemblies,material_type,ht_type,internal_margin,
             year_of_execution,assembly_pp_internal,assembly_pp_external,
             assembly_first_part_setup,setup_splitting_hrs,shipping_cost,osp_margin,
             labor_constants,internal_notes,is_active,author_email,author_name,access_tag,project_code,quote_status,
-            business_model,lease_years)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            business_model,lease_years,machina_branch,lease_mode,
+            support_me_units,support_me_years,support_rpe_units,support_rpe_years,
+            support_mfg_units,support_mfg_years,mfg_install_units)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (data.name, data.quantity_of_assemblies, data.material_type, data.ht_type,
          data.internal_margin, data.year_of_execution, data.assembly_pp_internal,
          data.assembly_pp_external, data.assembly_first_part_setup,
@@ -336,9 +364,12 @@ def create_project(data: ProjectCreate, user: dict = Depends(current_user)):
          user["email"], user["display_name"], data.access_tag or "all", data.project_code,
          data.quote_status or "Open",
          data.business_model if data.business_model in ("parts", "lease") else "parts",
-         max(int(data.lease_years or 3), 3)),
+         max(int(data.lease_years or 3), 3), data.machina_branch, lease_mode,
+         me_u, me_y, rpe_u, rpe_y, mfg_u, mfg_y, mfg_install),
     )
     pid = c.lastrowid
+    # Serial is derived from the id so it is unique and never collides.
+    conn.execute("UPDATE projects SET serial=? WHERE id=?", (f"M-{pid:04d}", pid))
     conn.commit()
     row = conn.execute("SELECT * FROM projects WHERE id=?", (pid,)).fetchone()
     conn.close()
@@ -394,6 +425,9 @@ def update_project(pid: int, data: ProjectUpdate, user: dict = Depends(current_u
         author_name  = existing["author_name"]
         access_tag   = existing["access_tag"]
 
+    def _keep(v, col):
+        return int(v) if v is not None else existing[col]
+    lease_mode = data.lease_mode if data.lease_mode in ("subscription", "purchase") else existing["lease_mode"]
     conn.execute(
         """UPDATE projects SET
            name=?,quantity_of_assemblies=?,material_type=?,ht_type=?,
@@ -402,7 +436,9 @@ def update_project(pid: int, data: ProjectUpdate, user: dict = Depends(current_u
            setup_splitting_hrs=?,shipping_cost=?,osp_margin=?,
            labor_constants=?,internal_notes=?,is_active=?,
            author_email=?,author_name=?,access_tag=?,project_code=?,quote_status=?,
-           business_model=?,lease_years=?,
+           business_model=?,lease_years=?,machina_branch=?,lease_mode=?,
+           support_me_units=?,support_me_years=?,support_rpe_units=?,support_rpe_years=?,
+           support_mfg_units=?,support_mfg_years=?,mfg_install_units=?,
            updated_at=datetime('now')
            WHERE id=?""",
         (data.name, data.quantity_of_assemblies, data.material_type, data.ht_type,
@@ -414,7 +450,11 @@ def update_project(pid: int, data: ProjectUpdate, user: dict = Depends(current_u
          author_email, author_name, access_tag, data.project_code,
          data.quote_status or "Open",
          (data.business_model if data.business_model in ("parts", "lease") else existing["business_model"]),
-         max(int(data.lease_years or 3), 3), pid),
+         max(int(data.lease_years or 3), 3), data.machina_branch, lease_mode,
+         _keep(data.support_me_units, "support_me_units"), _keep(data.support_me_years, "support_me_years"),
+         _keep(data.support_rpe_units, "support_rpe_units"), _keep(data.support_rpe_years, "support_rpe_years"),
+         _keep(data.support_mfg_units, "support_mfg_units"), _keep(data.support_mfg_years, "support_mfg_years"),
+         _keep(data.mfg_install_units, "mfg_install_units"), pid),
     )
     conn.commit()
     row = conn.execute("SELECT * FROM projects WHERE id=?", (pid,)).fetchone()
@@ -448,17 +488,20 @@ def duplicate_project(pid: int, user: dict = Depends(current_user)):
            (name,quantity_of_assemblies,material_type,ht_type,internal_margin,
             year_of_execution,assembly_pp_internal,assembly_pp_external,
             assembly_first_part_setup,setup_splitting_hrs,shipping_cost,osp_margin,
-            labor_constants,internal_notes,is_active,author_email,author_name,access_tag)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            labor_constants,internal_notes,is_active,author_email,author_name,access_tag,
+            machina_branch)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (f"Copy of {src['name']}", src['quantity_of_assemblies'], src['material_type'],
          src['ht_type'], src['internal_margin'], src['year_of_execution'],
          src['assembly_pp_internal'], src['assembly_pp_external'],
          src['assembly_first_part_setup'], src['setup_splitting_hrs'],
          src['shipping_cost'], src['osp_margin'], src['labor_constants'],
          src['internal_notes'], src['is_active'],
-         user["email"], user["display_name"], src.get('access_tag', 'all') or 'all'),
+         user["email"], user["display_name"], src.get('access_tag', 'all') or 'all',
+         src.get('machina_branch')),
     )
     new_pid = c.lastrowid
+    conn.execute("UPDATE projects SET serial=? WHERE id=?", (f"M-{new_pid:04d}", new_pid))
 
     for pt in parts:
         conn.execute(
@@ -811,6 +854,10 @@ def _inputs_fingerprint(p: dict, parts_data: list[dict], lease_items: Optional[l
             "name": p.get("name"),
             "project_code": p.get("project_code"),
             "lease_years": int(p.get("lease_years") or 3),
+            "lease_mode": p.get("lease_mode") or "subscription",
+            "support": {k: int(p.get(k) or 0) for k in (
+                "support_me_units", "support_me_years", "support_rpe_units", "support_rpe_years",
+                "support_mfg_units", "support_mfg_years", "mfg_install_units")},
             "items": sorted(
                 [{"kind": it.get("kind"), "robot_type": it.get("robot_type"), "quantity": int(it.get("quantity") or 0)}
                  for it in items],
@@ -1084,7 +1131,24 @@ def get_quote(pid: int, user: dict = Depends(current_user)):
                 "dup_assembly_price":   preview["dup_assembly_price"],
                 "year_prices":          preview["year_prices"],
             }
+    # Client / project name from the linked billing code (for the proposal letterhead).
+    code_customer = code_project_name = None
+    if p.get("project_code"):
+        crow = conn.execute(
+            "SELECT customer, project_name FROM project_codes WHERE code=?", (p["project_code"],)
+        ).fetchone()
+        if crow:
+            code_customer = crow["customer"]
+            code_project_name = crow["project_name"]
     conn.close()
+
+    # Serial, Machina branch and the linked customer are identity, not frozen pricing — always
+    # surface the live values so they show on quotes whose snapshot predates these fields.
+    if isinstance(frozen.get("project"), dict):
+        frozen["project"]["serial"] = p.get("serial")
+        frozen["project"]["machina_branch"] = p.get("machina_branch")
+        frozen["project"]["code_customer"] = code_customer
+        frozen["project"]["code_project_name"] = code_project_name
 
     frozen["snapshot"] = _snapshot_meta(active)
     frozen["stale"] = stale

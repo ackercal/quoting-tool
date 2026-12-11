@@ -1,9 +1,9 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { api } from '../api/client'
 import type { QuoteResult } from '../types'
-import LeaseQuotePDFContent from './LeaseQuotePDFContent'
 import LeaseYearChart from './LeaseYearChart'
 import { leaseLineRows } from './leaseRows'
+import { downloadLeasePdf, buildLeaseProposal } from './leasePdf'
 
 interface Props { projectId: number }
 
@@ -22,9 +22,18 @@ export default function LeaseQuoteView({ projectId }: Props) {
   const [loading, setLoad] = useState(true)
   const [error, setError] = useState('')
   const [exporting, setExport] = useState(false)
+  const [preview, setPreview] = useState(false)
+  const [pdfUrl, setPdfUrl] = useState('')
   const [refreshing, setRefreshing] = useState(false)
   const [reloadKey, setReloadKey] = useState(0)
-  const pdfRef = useRef<HTMLDivElement>(null)
+
+  // Build the real proposal PDF as a blob and show it in the preview (what you see downloads).
+  useEffect(() => {
+    if (!preview || !quote) { setPdfUrl(''); return }
+    const url = buildLeaseProposal(quote).output('bloburl') as unknown as string
+    setPdfUrl(url)
+    return () => { try { URL.revokeObjectURL(url) } catch { /* noop */ } }
+  }, [preview, quote])
 
   useEffect(() => {
     setLoad(true)
@@ -37,17 +46,17 @@ export default function LeaseQuoteView({ projectId }: Props) {
     finally { setRefreshing(false) }
   }
 
+  useEffect(() => {
+    if (!preview) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPreview(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [preview])
+
   async function downloadPDF() {
-    if (!pdfRef.current || !quote) return
+    if (!quote) return
     setExport(true)
-    try {
-      const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([import('html2canvas'), import('jspdf')])
-      const canvas = await html2canvas(pdfRef.current, { scale: 2, useCORS: true, backgroundColor: '#ffffff' })
-      const imgData = canvas.toDataURL('image/jpeg', 0.85)
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'px', format: [canvas.width / 2, canvas.height / 2] })
-      pdf.addImage(imgData, 'JPEG', 0, 0, canvas.width / 2, canvas.height / 2)
-      pdf.save(`${quote.project.name} - Lease Quote.pdf`)
-    } finally { setExport(false) }
+    try { downloadLeasePdf(quote) } finally { setExport(false) }
   }
 
   if (loading) return <div className="loading">Calculating quote…</div>
@@ -59,7 +68,10 @@ export default function LeaseQuoteView({ projectId }: Props) {
   const schedule = quote.year_schedule ?? []
   const hasItems = lines.length > 0
   const rows = leaseLineRows(quote)
-  const showDisc = !!quote.discount_applied
+  const mode = quote.lease_mode ?? 'subscription'
+  const modeLabel = mode === 'purchase' ? 'purchase' : 'subscription'
+  const totalCol = `${years}-Year Total`
+  const missingMeta = !quote.project.machina_branch || !quote.project.project_code
 
   const card = (label: string, value: string, sub?: string) => (
     <div style={{ background: '#191919', borderRadius: 10, padding: '14px 18px', flex: 1, minWidth: 180 }}>
@@ -73,9 +85,12 @@ export default function LeaseQuoteView({ projectId }: Props) {
     <div className="quote-page">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <div className="quote-title">{quote.project.name} — Edge Factory Quote</div>
-        <button className="btn-primary" onClick={downloadPDF} disabled={exporting || !hasItems}>
-          {exporting ? 'Exporting…' : 'Download Shareable Quote PDF'}
-        </button>
+        <div style={{ textAlign: 'right' }}>
+          <button className="btn-primary" onClick={() => setPreview(true)} disabled={!hasItems || missingMeta}
+            title={missingMeta ? 'Set the Machina Vertical and Billing Code first' : undefined}
+            style={missingMeta ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}>Download Quote</button>
+          {missingMeta && <div style={{ fontSize: 11.5, color: '#c0392b', marginTop: 4 }}>Set Machina Vertical &amp; Billing Code to download</div>}
+        </div>
       </div>
       <div style={{ borderBottom: '1px solid var(--gray-200)', marginBottom: 20 }} />
 
@@ -105,17 +120,22 @@ export default function LeaseQuoteView({ projectId }: Props) {
         </div>
       ) : (
         <>
+          {!quote.support_ok && (
+            <div style={{ background: 'var(--orange-soft, #fff3e0)', border: '1px solid var(--orange, #FF9900)', borderRadius: 10, padding: '10px 14px', marginBottom: 16, fontSize: 13, color: '#8a4b00' }}>
+              ⚠ At least 1 unit of ME or RPE support is required in the first Service Year. Add it on the details tab.
+            </div>
+          )}
+
           {/* Summary cards */}
           <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
-            {card('Total Contract Price', $(quote.total_contract ?? 0), `${years} year lease`)}
-            {card('One-Time Setup', $(quote.setup_total ?? 0), 'Install & training')}
-            {card('Annual Lease', $(quote.annual_total ?? 0), quote.discount_applied ? '5% multi-year discount applied' : 'per year')}
+            {card('Total Contract Price', $(quote.total_contract ?? 0), `${years}-year ${modeLabel}`)}
+            {card('Year 1', $(quote.year1_total ?? 0), 'First-year invoice')}
+            {card('Annual (recurring)', $(quote.annual_total ?? 0), quote.discount_applied ? '5% discount applied' : 'per year')}
           </div>
 
           {quote.discount_applied && (
             <div style={{ background: '#e6f4ea', border: '1px solid #b7e0c3', borderRadius: 10, padding: '10px 14px', marginBottom: 20, fontSize: 13, color: '#256a3a' }}>
-              <strong>5% multi-year discount applied</strong> — lease length is {years} years (5+). The annual price of every cell is reduced by 5%.
-              Annual before discount: {$(quote.annual_undiscounted ?? 0)} → <strong>{$(quote.annual_total ?? 0)}</strong> (saving {$(quote.annual_savings ?? 0)}/yr).
+              <strong>5% multi-year discount applied</strong> — the term is {years} years (5+), so the recurring annual {mode === 'purchase' ? 'maintenance' : 'cell'} price is reduced by 5% (saving {$(quote.annual_savings ?? 0)} over the term).
             </div>
           )}
 
@@ -125,37 +145,35 @@ export default function LeaseQuoteView({ projectId }: Props) {
             <LeaseYearChart schedule={schedule} />
           </div>
 
-          {/* Line-item pricing (finance "Edge Factory" format) */}
+          {/* Line-item pricing (Edge Factory format) */}
           <div className="section-heading" style={{ marginTop: 0 }}>Quote Detail</div>
           <div style={{ border: '1px solid var(--gray-200)', borderRadius: 10, overflow: 'auto' }}>
-            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: showDisc ? 720 : 620 }}>
+            <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 680 }}>
               <thead>
                 <tr>
                   <th style={th}>Item</th>
                   <th style={{ ...th, textAlign: 'right' }}>Unit Price</th>
-                  {showDisc && <th style={{ ...th, textAlign: 'right' }}>Discounted Price</th>}
                   <th style={{ ...th, textAlign: 'right' }}>Qty</th>
                   <th style={{ ...th, textAlign: 'center' }}>Term</th>
-                  <th style={{ ...th, textAlign: 'right' }}>Annual Fee</th>
-                  <th style={{ ...th, textAlign: 'right' }}>Lease Total</th>
+                  <th style={{ ...th, textAlign: 'right' }}>Year 1</th>
+                  <th style={{ ...th, textAlign: 'right' }}>{totalCol}</th>
                 </tr>
               </thead>
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={i}>
-                    <td style={{ ...td, fontWeight: 600 }}>{r.item}</td>
+                    <td style={{ ...td, fontWeight: 600 }}>{r.item}{r.discounted && <span style={{ color: '#256a3a', fontWeight: 600, fontSize: 11, marginLeft: 6 }}>−5%</span>}</td>
                     <td style={{ ...td, textAlign: 'right' }}>{$(r.unitPrice)}</td>
-                    {showDisc && <td style={{ ...td, textAlign: 'right' }}>{r.discountedPrice == null ? '—' : $(r.discountedPrice)}</td>}
                     <td style={{ ...td, textAlign: 'right' }}>{r.quantity}</td>
                     <td style={{ ...td, textAlign: 'center' }}>{r.term}</td>
-                    <td style={{ ...td, textAlign: 'right' }}>{r.annualFee == null ? '—' : $(r.annualFee)}</td>
-                    <td style={{ ...td, textAlign: 'right' }}>{$(r.leaseTotal)}</td>
+                    <td style={{ ...td, textAlign: 'right' }}>{$(r.year1)}</td>
+                    <td style={{ ...td, textAlign: 'right' }}>{$(r.total)}</td>
                   </tr>
                 ))}
                 <tr style={{ background: 'var(--gray-50, #f9f9f9)' }}>
                   <td style={{ ...td, fontWeight: 700 }}>Total</td>
-                  <td style={td} />{showDisc && <td style={td} />}<td style={td} /><td style={td} />
-                  <td style={{ ...td, textAlign: 'right', fontWeight: 700 }}>{$(quote.annual_total ?? 0)}</td>
+                  <td style={td} /><td style={td} /><td style={td} />
+                  <td style={{ ...td, textAlign: 'right', fontWeight: 700 }}>{$(quote.year1_total ?? 0)}</td>
                   <td style={{ ...td, textAlign: 'right', fontWeight: 700, color: 'var(--orange, #d97800)' }}>{$(quote.total_contract ?? 0)}</td>
                 </tr>
               </tbody>
@@ -164,10 +182,34 @@ export default function LeaseQuoteView({ projectId }: Props) {
         </>
       )}
 
-      {/* Hidden PDF render target */}
-      <div style={{ position: 'fixed', left: -9999, top: 0, pointerEvents: 'none' }}>
-        <div ref={pdfRef}><LeaseQuotePDFContent quote={quote} /></div>
-      </div>
+      {/* In-app quote preview */}
+      {preview && (
+        <div className="modal-overlay" onClick={() => setPreview(false)}>
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              background: 'var(--white)', borderRadius: 12, width: 'min(1080px, 95vw)',
+              height: '92vh', display: 'flex', flexDirection: 'column',
+              boxShadow: '0 16px 48px rgba(0,0,0,0.2)', overflow: 'hidden',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px', borderBottom: '1px solid var(--gray-200)' }}>
+              <div style={{ fontWeight: 700, fontSize: 15 }}>{quote.project.name} — Edge Factory Quote</div>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                <button className="btn-ghost" onClick={downloadPDF} disabled={exporting}>
+                  {exporting ? 'Exporting…' : 'Download PDF'}
+                </button>
+                <button className="btn-ghost" onClick={() => setPreview(false)} style={{ padding: '8px 12px' }}>Close</button>
+              </div>
+            </div>
+            <div style={{ background: 'var(--gray-100)', flex: 1, minHeight: 0 }}>
+              {pdfUrl
+                ? <iframe src={pdfUrl} title="Quote" style={{ width: '100%', height: '100%', border: 'none', display: 'block' }} />
+                : <div style={{ padding: 40, textAlign: 'center', color: 'var(--gray-500)' }}>Preparing quote…</div>}
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

@@ -1,7 +1,7 @@
-import { useState, useEffect, useRef } from 'react'
+import { useState, useEffect } from 'react'
 import { api } from '../api/client'
 import type { QuoteResult, PartCostDetail, Part, YearPrice, CategoryBreakdown, PriceHistoryRow, ProjectEdit } from '../types'
-import QuotePDFContent from './QuotePDFContent'
+import { downloadPartsPdf, buildPartsProposal } from './quotePdf'
 import { partDisplayName } from '../utils/manufacturing'
 
 interface Props { projectId: number }
@@ -241,6 +241,7 @@ function BreakdownTable({ label, detail, isFirst }: { label: string; detail: Par
         ['Purchaser Per Run',                       bd.purchaser_overhead],
         ['PM Per Run',                             bd.pm_overhead],
         ['Post Processing + HT',                   bd.post_processing],
+        ['Shipping',                               bd.shipping ?? 0],
         ['Final Scan / Cut',                       (bd as ReturnType<typeof Object.assign>).final_scan_cut_scan],
       ]
     : [
@@ -250,6 +251,7 @@ function BreakdownTable({ label, detail, isFirst }: { label: string; detail: Par
         ['Purchaser Overhead',   bd.purchaser_overhead],
         ['PM Overhead',          bd.pm_overhead],
         ['Post Processing + HT', bd.post_processing],
+        ['Shipping',             bd.shipping ?? 0],
       ]
 
   return (
@@ -343,12 +345,13 @@ export default function QuoteView({ projectId }: Props) {
   const [loading, setLoad]    = useState(true)
   const [error, setError]     = useState('')
   const [exporting, setExport]       = useState(false)
+  const [preview, setPreview]        = useState(false)
+  const [pdfUrl, setPdfUrl]          = useState('')
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [priceHistory, setPriceHistory] = useState<PriceHistoryRow[] | null>(null)
   const [edits, setEdits]               = useState<ProjectEdit[] | null>(null)
   const [refreshing, setRefreshing]     = useState(false)
   const [reloadKey, setReloadKey]       = useState(0)
-  const pdfRef = useRef<HTMLDivElement>(null)
 
   // Load the frozen quote + the pricing-version price history + the input-edit audit log.
   useEffect(() => {
@@ -369,22 +372,26 @@ export default function QuoteView({ projectId }: Props) {
     finally { setRefreshing(false) }
   }
 
+  // Esc closes the in-app preview.
+  useEffect(() => {
+    if (!preview) return
+    const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setPreview(false) }
+    window.addEventListener('keydown', onKey)
+    return () => window.removeEventListener('keydown', onKey)
+  }, [preview])
+
+  // Build the real quote PDF as a blob for the preview (what you see downloads).
+  useEffect(() => {
+    if (!preview || !quote) { setPdfUrl(''); return }
+    const url = buildPartsProposal(quote).output('bloburl') as unknown as string
+    setPdfUrl(url)
+    return () => { try { URL.revokeObjectURL(url) } catch { /* noop */ } }
+  }, [preview, quote])
+
   async function downloadPDF() {
-    if (!pdfRef.current || !quote) return
+    if (!quote) return
     setExport(true)
-    try {
-      const [{ default: html2canvas }, { default: jsPDF }] = await Promise.all([
-        import('html2canvas'),
-        import('jspdf'),
-      ])
-      const canvas = await html2canvas(pdfRef.current, { scale: 2, useCORS: true, backgroundColor: '#ffffff' })
-      const imgData = canvas.toDataURL('image/jpeg', 0.85)
-      const pdf = new jsPDF({ orientation: 'portrait', unit: 'px', format: [canvas.width / 2, canvas.height / 2] })
-      pdf.addImage(imgData, 'JPEG', 0, 0, canvas.width / 2, canvas.height / 2)
-      pdf.save(`${quote.project.name} — Quote.pdf`)
-    } finally {
-      setExport(false)
-    }
+    try { downloadPartsPdf(quote) } finally { setExport(false) }
   }
 
   if (loading) return <div className="loading">Calculating quote…</div>
@@ -394,14 +401,18 @@ export default function QuoteView({ projectId }: Props) {
   const { project, parts, part_details, total_cost, quoted_price,
           first_assembly_cost, dup_assembly_cost, first_assembly_price, dup_assembly_price,
           num_dup_assemblies, rpe_splitting, proj_purchaser, proj_pm, margin, year_prices } = quote
+  const missingMeta = !project.machina_branch || !project.project_code
 
   return (
     <div className="quote-page">
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <div className="quote-title">{project.name} — Quote</div>
-        <button className="btn-primary" onClick={downloadPDF} disabled={exporting}>
-          {exporting ? 'Exporting…' : 'Download Shareable Quote PDF'}
-        </button>
+        <div style={{ textAlign: 'right' }}>
+          <button className="btn-primary" onClick={() => setPreview(true)} disabled={missingMeta}
+            title={missingMeta ? 'Set the Machina Vertical and Billing Code first' : undefined}
+            style={missingMeta ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}>Download Quote</button>
+          {missingMeta && <div style={{ fontSize: 11.5, color: '#c0392b', marginTop: 4 }}>Set Machina Vertical &amp; Billing Code to download</div>}
+        </div>
       </div>
       <div style={{ borderBottom: '1px solid var(--gray-200)', marginBottom: 20 }} />
 
@@ -603,7 +614,7 @@ export default function QuoteView({ projectId }: Props) {
               <td className="right">{$2(total_cost)}</td>
             </tr>
             <tr className="subtotal">
-              <td>Quoted Price ({pct(margin)} margin)</td>
+              <td>Quoted Price ({quoted_price > 0 ? pct((quoted_price - total_cost) / quoted_price) : pct(margin)} blended margin)</td>
               <td className="right" style={{ color: 'var(--orange)', fontSize: 15 }}>{$2(quoted_price)}</td>
             </tr>
           </tbody>
@@ -779,12 +790,34 @@ export default function QuoteView({ projectId }: Props) {
         )}
       </div>
 
-      {/* Hidden PDF render target */}
-      <div style={{ position: 'fixed', left: -9999, top: 0, pointerEvents: 'none' }}>
-        <div ref={pdfRef}>
-          <QuotePDFContent quote={quote} />
+      {/* In-app quote preview */}
+      {preview && (
+        <div className="modal-overlay" onClick={() => setPreview(false)}>
+          <div
+            onClick={e => e.stopPropagation()}
+            style={{
+              background: 'var(--white)', borderRadius: 12, width: 'min(1080px, 95vw)',
+              height: '92vh', display: 'flex', flexDirection: 'column',
+              boxShadow: '0 16px 48px rgba(0,0,0,0.2)', overflow: 'hidden',
+            }}
+          >
+            <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px', borderBottom: '1px solid var(--gray-200)' }}>
+              <div style={{ fontWeight: 700, fontSize: 15 }}>{project.name} — Quote</div>
+              <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
+                <button className="btn-ghost" onClick={downloadPDF} disabled={exporting}>
+                  {exporting ? 'Exporting…' : 'Download PDF'}
+                </button>
+                <button className="btn-ghost" onClick={() => setPreview(false)} style={{ padding: '8px 12px' }}>Close</button>
+              </div>
+            </div>
+            <div style={{ background: 'var(--gray-100)', flex: 1, minHeight: 0 }}>
+              {pdfUrl
+                ? <iframe src={pdfUrl} title="Quote" style={{ width: '100%', height: '100%', border: 'none', display: 'block' }} />
+                : <div style={{ padding: 40, textAlign: 'center', color: 'var(--gray-500)' }}>Preparing quote…</div>}
+            </div>
+          </div>
         </div>
-      </div>
+      )}
 
     </div>
   )

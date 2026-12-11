@@ -44,7 +44,7 @@ export function ProjectCodeSelect({ codes, value, onSelect }: {
       <div onClick={() => { setOpen(o => !o); setQuery('') }}
         style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 8, border: '1px solid var(--gray-300)', borderRadius: 8, padding: '9px 12px', background: '#fff', cursor: 'pointer', fontSize: 14, color: selected ? 'var(--gray-900)' : 'var(--gray-400)' }}>
         <span style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
-          {selected ? selected.code : 'Select a project code…'}
+          {selected ? selected.code : 'Select a billing code…'}
         </span>
         <span style={{ display: 'flex', alignItems: 'center', gap: 6, flexShrink: 0 }}>
           {selected && <span onClick={e => { e.stopPropagation(); onSelect(null) }} title="Clear" style={{ color: 'var(--gray-400)', fontSize: 16, lineHeight: 1 }}>×</span>}
@@ -127,6 +127,7 @@ export default function ProjectForm({ project, onUpdate }: Props) {
 
   return (
     <div className="content-area">
+      {form.serial && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gray-400)', fontFamily: 'monospace', letterSpacing: '0.04em', marginBottom: 2 }}>{form.serial}</div>}
       <div className="page-title">{form.name}</div>
       <div className="page-subtitle">Quote-level configuration and assembly details</div>
 
@@ -145,21 +146,32 @@ export default function ProjectForm({ project, onUpdate }: Props) {
           </select>
         </div>
         <div className="field span2">
-          <label>Project Code <span style={{ fontWeight: 400, color: 'var(--gray-400)' }}>(optional)</span></label>
+          <label>Machina Vertical <span className="required">*</span></label>
+          <select value={form.machina_branch ?? ''} onChange={e => set('machina_branch', e.target.value || null)}>
+            <option value="">Select a vertical…</option>
+            <option value="Labs">Labs</option>
+            <option value="Bellator">Bellator</option>
+            <option value="Rebellis">Rebellis</option>
+          </select>
+          {!form.machina_branch && <div className="field-hint" style={{ color: '#c0392b' }}>Required to download the quote.</div>}
+        </div>
+        <div className="field span2">
+          <label>Billing Code <span className="required">*</span></label>
           <ProjectCodeSelect
             codes={codes}
             value={form.project_code ?? null}
             onSelect={c => set('project_code', c ? c.code : null)}
           />
+          {!form.project_code && <div className="field-hint" style={{ color: '#c0392b' }}>Required to download the quote.</div>}
         </div>
         <div className="field">
           <label>Account Name</label>
-          <input value={selectedCode?.customer ?? ''} placeholder={form.project_code ? '—' : 'Select a project code'} disabled readOnly
+          <input value={selectedCode?.customer ?? ''} placeholder={form.project_code ? '—' : 'Select a billing code'} disabled readOnly
             style={{ background: 'var(--gray-100)', color: 'var(--gray-500)', cursor: 'not-allowed' }} />
         </div>
         <div className="field">
           <label>Project Name</label>
-          <input value={selectedCode?.project_name ?? ''} placeholder={form.project_code ? '—' : 'Select a project code'} disabled readOnly
+          <input value={selectedCode?.project_name ?? ''} placeholder={form.project_code ? '—' : 'Select a billing code'} disabled readOnly
             style={{ background: 'var(--gray-100)', color: 'var(--gray-500)', cursor: 'not-allowed' }} />
         </div>
         <div className="field">
@@ -189,7 +201,7 @@ export default function ProjectForm({ project, onUpdate }: Props) {
           <label>OSP Margin (%) <span className="required">*</span></label>
           <NumInput min={0} max={99} step={1} value={Math.round((form.osp_margin ?? 0.10) * 100)}
             onChange={v => set('osp_margin', v / 100)} />
-          <div className="field-hint">Outside Service Provider — 10% recommended</div>
+          <div className="field-hint">Outside Service Provider — 10% recommended. Applied as a margin, not a markup: price = cost ÷ (1 − margin), so 10% turns $100 into $111.11</div>
         </div>
       </div>
 

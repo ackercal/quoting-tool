@@ -171,6 +171,7 @@ export default function LeaseForm({ project, onUpdate }: Props) {
 
   return (
     <div className="content-area">
+      {form.serial && <div style={{ fontSize: 12, fontWeight: 700, color: 'var(--gray-400)', fontFamily: 'monospace', letterSpacing: '0.04em', marginBottom: 2 }}>{form.serial}</div>}
       <div className="page-title">{form.name}</div>
 
       <div className="section-heading">Quote Details</div>
@@ -188,30 +189,63 @@ export default function LeaseForm({ project, onUpdate }: Props) {
           </select>
         </div>
         <div className="field span2">
-          <label>Project Code <span style={{ fontWeight: 400, color: 'var(--gray-400)' }}>(optional)</span></label>
+          <label>Machina Vertical <span className="required">*</span></label>
+          <select value={form.machina_branch ?? ''} onChange={e => set('machina_branch', e.target.value || null)}>
+            <option value="">Select a vertical…</option>
+            <option value="Labs">Labs</option>
+            <option value="Bellator">Bellator</option>
+            <option value="Rebellis">Rebellis</option>
+          </select>
+          {!form.machina_branch && <div className="field-hint" style={{ color: '#c0392b' }}>Required to download the quote.</div>}
+        </div>
+        <div className="field span2">
+          <label>Billing Code <span className="required">*</span></label>
           <ProjectCodeSelect codes={codes} value={form.project_code ?? null} onSelect={c => set('project_code', c ? c.code : null)} />
+          {!form.project_code && <div className="field-hint" style={{ color: '#c0392b' }}>Required to download the quote.</div>}
         </div>
         <div className="field">
           <label>Account Name</label>
-          <input value={selectedCode?.customer ?? ''} placeholder={form.project_code ? '—' : 'Select a project code'} disabled readOnly style={lockInput} />
+          <input value={selectedCode?.customer ?? ''} placeholder={form.project_code ? '—' : 'Select a billing code'} disabled readOnly style={lockInput} />
         </div>
         <div className="field">
           <label>Project Name</label>
-          <input value={selectedCode?.project_name ?? ''} placeholder={form.project_code ? '—' : 'Select a project code'} disabled readOnly style={lockInput} />
+          <input value={selectedCode?.project_name ?? ''} placeholder={form.project_code ? '—' : 'Select a billing code'} disabled readOnly style={lockInput} />
         </div>
       </div>
 
-      <div className="section-heading">Lease Terms</div>
+      <div className="section-heading">Edge Factory Model</div>
+      <div style={{ display: 'flex', gap: 10, marginBottom: 8, maxWidth: 520 }}>
+        {([['subscription', 'Cell Subscription', 'Lease the cells — annual price, includes maintenance'],
+           ['purchase', 'Cell Purchase', 'Buy the cells outright + mandatory annual maintenance']] as const).map(([val, title, sub]) => {
+          const active = (form.lease_mode ?? 'subscription') === val
+          return (
+            <button key={val} type="button" onClick={() => set('lease_mode', val)}
+              style={{ flex: 1, textAlign: 'left', padding: '11px 13px', borderRadius: 8, cursor: 'pointer',
+                       border: active ? '2px solid var(--orange, #FF9900)' : '1px solid var(--gray-300)',
+                       background: active ? 'var(--orange-soft, #fff7ec)' : '#fff' }}>
+              <div style={{ fontWeight: 700, fontSize: 13.5, color: 'var(--gray-800)' }}>{title}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--gray-500)', marginTop: 2 }}>{sub}</div>
+            </button>
+          )
+        })}
+      </div>
+
+      <div className="section-heading">Commitment</div>
       <div className="form-grid">
         <div className="field">
-          <label>Lease Length (years) <span className="required">*</span></label>
+          <label>Commitment Length (years) <span className="required">*</span></label>
           <NumInput min={3} step={1} value={form.lease_years ?? 3}
             onChange={v => set('lease_years', Math.max(3, Math.round(v)))} />
-          <div className="field-hint">Minimum 3 years. Leases of 5+ years get a 5% discount on each cell’s annual price.</div>
+          <div className="field-hint">Minimum 3 years. Terms of 5+ years get a 5% discount on the recurring (annual) cell price.</div>
         </div>
       </div>
 
       <div className="section-heading">RoboCraftsman Cells</div>
+      <div className="field-hint" style={{ marginTop: -4, marginBottom: 10 }}>
+        {(form.lease_mode ?? 'subscription') === 'purchase'
+          ? 'One-time purchase price per cell, plus mandatory annual Cell Maintenance (graduated by total cell count). Installation & Training is added automatically.'
+          : 'Annual subscription per cell (graduated by total cell count); price includes cell maintenance. Installation & Training is added automatically.'}
+      </div>
       <div style={{ marginBottom: 8 }}>
         {ROBOT_SLOTS.map(s => (
           <div key={s.key} style={qtyRow}>
@@ -228,6 +262,54 @@ export default function LeaseForm({ project, onUpdate }: Props) {
         <span style={{ fontSize: 14, color: 'var(--gray-800)' }}>Quantity</span>
         <div className="field" style={{ width: 110 }}>
           <NumInput min={0} step={1} value={qty.laser} onChange={v => changeQty('laser', v)} />
+        </div>
+      </div>
+
+      <div className="section-heading">Dedicated Engineering Support</div>
+      <div className="field-hint" style={{ marginTop: -4, marginBottom: 10 }}>
+        Annual price per unit. Choose how many units and for how many years. At least 1 unit of ME or RPE is required in Year 1; everything else is optional.
+      </div>
+      {([
+        ['rpe', 'Robotic Process Engineering (RPE)', '$309,000 / unit / yr'],
+        ['me',  'Manufacturing Engineering (ME)',    '$309,000 / unit / yr'],
+        ['mfg', 'Manufacturing (Weld / Fab / Fit-up)', '$221,000 / unit / yr'],
+      ] as const).map(([key, label, price]) => {
+        const uKey = `support_${key}_units` as keyof Project
+        const yKey = `support_${key}_years` as keyof Project
+        return (
+          <div key={key} style={{ display: 'flex', alignItems: 'flex-end', justifyContent: 'space-between', gap: 14, padding: '10px 0', borderBottom: '1px solid var(--gray-100)', maxWidth: 520, flexWrap: 'wrap' }}>
+            <div style={{ minWidth: 200 }}>
+              <div style={{ fontSize: 14, color: 'var(--gray-800)' }}>{label}</div>
+              <div style={{ fontSize: 11.5, color: 'var(--gray-400)' }}>{price}</div>
+            </div>
+            <div style={{ display: 'flex', gap: 12 }}>
+              <div className="field" style={{ width: 90 }}>
+                <label>Units</label>
+                <NumInput min={0} step={1} value={(form[uKey] as number) ?? 0} onChange={v => set(uKey, Math.max(0, Math.round(v)))} />
+              </div>
+              <div className="field" style={{ width: 90 }}>
+                <label>Years</label>
+                <NumInput min={0} step={1} value={(form[yKey] as number) ?? 0} onChange={v => set(yKey, Math.max(0, Math.round(v)))} />
+              </div>
+            </div>
+          </div>
+        )
+      })}
+      {!(((form.support_rpe_units ?? 0) >= 1 && (form.support_rpe_years ?? 0) >= 1) ||
+         ((form.support_me_units ?? 0) >= 1 && (form.support_me_years ?? 0) >= 1)) && (
+        <div style={{ marginTop: 8, fontSize: 12.5, color: 'var(--orange, #FF9900)', fontWeight: 600 }}>
+          ⚠ At least 1 unit of ME or RPE for 1+ year is required in the first Service Year.
+        </div>
+      )}
+
+      <div className="section-heading">Manufacturing Installation &amp; Training</div>
+      <div style={qtyRow}>
+        <div>
+          <span style={{ fontSize: 14, color: 'var(--gray-800)' }}>Units (optional)</span>
+          <div style={{ fontSize: 11.5, color: 'var(--gray-400)' }}>$103,000 one-time per unit — welding, fabrication &amp; fit-up setup</div>
+        </div>
+        <div className="field" style={{ width: 110 }}>
+          <NumInput min={0} step={1} value={form.mfg_install_units ?? 0} onChange={v => set('mfg_install_units', Math.max(0, Math.round(v)))} />
         </div>
       </div>
 

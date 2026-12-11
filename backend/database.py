@@ -50,6 +50,21 @@ def init_db():
         business_model          TEXT    NOT NULL DEFAULT 'parts',
         -- lease length in whole years (lease model only; min 3)
         lease_years             INTEGER NOT NULL DEFAULT 3,
+        -- human-friendly serial, assigned once at create ('M-0001'), never changes
+        serial                  TEXT,
+        -- Machina branch this quote is for: 'Bellator' | 'Rebellis' | 'Labs'
+        machina_branch          TEXT,
+        -- Edge Factory mode (lease only): 'subscription' (default) | 'purchase'
+        lease_mode              TEXT    NOT NULL DEFAULT 'subscription',
+        -- Dedicated engineering support: units + years per type (lease only)
+        support_me_units        INTEGER NOT NULL DEFAULT 0,
+        support_me_years        INTEGER NOT NULL DEFAULT 0,
+        support_rpe_units       INTEGER NOT NULL DEFAULT 0,
+        support_rpe_years       INTEGER NOT NULL DEFAULT 0,
+        support_mfg_units       INTEGER NOT NULL DEFAULT 0,
+        support_mfg_years       INTEGER NOT NULL DEFAULT 0,
+        -- Manufacturing (weld/fab/fit-up) installation & training units (lease only)
+        mfg_install_units       INTEGER NOT NULL DEFAULT 0,
         created_at              TEXT    DEFAULT (datetime('now')),
         updated_at              TEXT    DEFAULT (datetime('now'))
     );
@@ -271,6 +286,20 @@ def init_db():
         # Business model + lease length (v1.13 — cell-lease quotes)
         "ALTER TABLE projects ADD COLUMN business_model TEXT NOT NULL DEFAULT 'parts'",
         "ALTER TABLE projects ADD COLUMN lease_years INTEGER NOT NULL DEFAULT 3",
+        # Per-quote serial ('M-0001') + Machina branch (v1.15)
+        "ALTER TABLE projects ADD COLUMN serial TEXT",
+        "ALTER TABLE projects ADD COLUMN machina_branch TEXT",
+        # Backfill serials for existing quotes, in id order (idempotent — only fills blanks).
+        "UPDATE projects SET serial='M-' || printf('%04d', id) WHERE serial IS NULL OR serial=''",
+        # Edge Factory subscription/purchase model + engineering support (v1.16)
+        "ALTER TABLE projects ADD COLUMN lease_mode TEXT NOT NULL DEFAULT 'subscription'",
+        "ALTER TABLE projects ADD COLUMN support_me_units INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE projects ADD COLUMN support_me_years INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE projects ADD COLUMN support_rpe_units INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE projects ADD COLUMN support_rpe_years INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE projects ADD COLUMN support_mfg_units INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE projects ADD COLUMN support_mfg_years INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE projects ADD COLUMN mfg_install_units INTEGER NOT NULL DEFAULT 0",
     ]:
         try:
             c.execute(migration)

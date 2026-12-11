@@ -20,13 +20,24 @@ export interface Project {
   author_name: string | null;
   access_tag: string;
   project_code: string | null;
+  serial?: string | null;
+  machina_branch?: string | null;
   code_customer?: string | null;
   code_project_name?: string | null;
   parts_count?: number;
+  lease_cell_count?: number;
   quoted_price?: number | null;
   pricing_stale?: boolean;
   business_model?: 'parts' | 'lease';
   lease_years?: number;
+  lease_mode?: 'subscription' | 'purchase';
+  support_me_units?: number;
+  support_me_years?: number;
+  support_rpe_units?: number;
+  support_rpe_years?: number;
+  support_mfg_units?: number;
+  support_mfg_years?: number;
+  mfg_install_units?: number;
   lease_items?: LeaseItem[];
   lease_misc?: LeaseMisc[];
   created_at: string;
@@ -53,16 +64,17 @@ export interface LeaseMisc {
 }
 
 export interface LeaseLine {
-  kind: 'robot' | 'laser' | 'misc';
-  robot_type: string | null;
+  sku: string;
   label: string;
+  description: string;
+  unit_price: number;
   quantity: number;
-  tier: string | null;
-  annual_each_base: number;
-  annual_each: number;
-  setup_each: number;
-  annual_line: number;
-  setup_line: number;
+  term: string;              // 'Annual' | 'One-time' | 'Year 1' | 'Years 1-N'
+  years: number;             // years this line runs (0 for one-time)
+  recurring: boolean;
+  year1: number;
+  total: number;             // N-year (commitment) total
+  discounted: boolean;
 }
 
 export interface LeaseYear {
@@ -139,6 +151,7 @@ export interface PartBreakdown {
   purchaser_overhead: number;
   pm_overhead: number;
   post_processing: number;
+  shipping?: number;
   final_scan_cut_scan: number;
 }
 
@@ -149,6 +162,7 @@ export interface DupBreakdown {
   purchaser_overhead: number;
   pm_overhead: number;
   post_processing: number;
+  shipping?: number;
 }
 
 export interface CategoryBreakdown {
@@ -230,18 +244,19 @@ export interface QuoteResult {
   snapshot?: Snapshot;
   stale?: boolean;
   inputs_stale?: boolean;
-  // ── Cell-lease quote fields (present when business_model === 'lease') ──
+  // ── Edge Factory (lease) quote fields (present when business_model === 'lease') ──
   business_model?: 'parts' | 'lease';
+  lease_mode?: 'subscription' | 'purchase';
   total_contract?: number;
+  year1_total?: number;
   lease_years?: number;
   total_cells?: number;
-  cell_tier?: string;
   discount_applied?: boolean;
   discount_pct?: number;
   setup_total?: number;
   annual_total?: number;
-  annual_undiscounted?: number;
   annual_savings?: number;
+  support_ok?: boolean;
   line_items?: LeaseLine[];
   year_schedule?: LeaseYear[];
   lease_items?: LeaseItem[];

@@ -380,7 +380,7 @@ export default function Home() {
             <svg className="sidebar-item-icon" fill="none" viewBox="0 0 20 20" stroke="currentColor" strokeWidth="1.5">
               <path strokeLinecap="round" strokeLinejoin="round" d="M7 8l-3 2 3 2m6-4l3 2-3 2M11 5l-2 10" />
             </svg>
-            Project Code
+            Billing Code
           </div>
           <div
             className={`sidebar-item${section === 'devtools' ? ' active' : ''}`}
@@ -528,7 +528,7 @@ export default function Home() {
               <path strokeLinecap="round" strokeLinejoin="round" d="M10 2a5 5 0 015 5v3l1.5 2.5H3.5L5 10V7a5 5 0 015-5zM8 16a2 2 0 004 0" />
             </svg>
             <div style={{ flex: 1, fontSize: 14, color: 'var(--gray-800, #333)' }}>
-              <strong>The quoting tool was updated to v{CURRENT_VERSION}.</strong> See what changed in this release.
+              <strong>Quoter was updated to v{CURRENT_VERSION}.</strong> See what changed in this release.
             </div>
             <button
               onClick={() => { acknowledgeUpdate(); setSection('releases') }}
@@ -601,7 +601,7 @@ export default function Home() {
               <div style={{ display: 'flex', gap: 10, flexWrap: 'wrap', padding: '14px 16px', border: '1px solid var(--gray-200)', borderRadius: 10, marginBottom: 16, background: 'var(--gray-50, #f9f9f9)' }}>
                 {([
                   ['Quote name', fName, setFName],
-                  ['Project code', fCode, setFCode],
+                  ['Billing code', fCode, setFCode],
                   ['Account name', fAccount, setFAccount],
                   ['Created by', fCreator, setFCreator],
                 ] as [string, string, (v: string) => void][]).map(([label, val, setter]) => (
@@ -627,7 +627,7 @@ export default function Home() {
                 !q.trim() || (field || '').toLowerCase().includes(q.trim().toLowerCase())
               const visible = projects.filter(p =>
                 (filter === 'all' || p.quote_status === filter) &&
-                has(p.name, fName) &&
+                (has(p.name, fName) || has(p.serial, fName)) &&
                 has(p.project_code, fCode) &&
                 has(p.code_customer, fAccount) &&
                 has(p.author_name, fCreator)
@@ -645,6 +645,7 @@ export default function Home() {
                     <div key={p.id} className="project-card" onClick={() => navigate(`/projects/${p.id}`)}>
                       <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', gap: 8, marginBottom: 10 }}>
                         <div style={{ minWidth: 0 }}>
+                          <div style={{ fontSize: 11, fontWeight: 700, color: 'var(--gray-400)', letterSpacing: '0.04em', fontFamily: 'monospace', marginBottom: 2 }}>{p.serial || `M-${String(p.id).padStart(4, '0')}`}</div>
                           <div className="project-card-name" style={{ marginBottom: 0 }}>{p.name}</div>
                           {(p.code_customer || p.code_project_name) && (
                             <div style={{ fontSize: 12, color: 'var(--gray-500)', marginTop: 2, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>
@@ -705,11 +706,17 @@ export default function Home() {
                         </div>
                       </div>
                       <div style={{ display: 'flex', gap: 20, marginBottom: 12 }}>
-                        {[
-                          ['Assemblies', p.quantity_of_assemblies],
-                          ['Unique Parts', p.parts_count ?? 0],
-                          ['Total Price', p.quoted_price != null ? p.quoted_price.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }) : '—'],
-                        ].map(([label, value]) => (
+                        {(p.business_model === 'lease'
+                          ? [
+                              ['Deployed Cells', p.lease_cell_count ?? 0],
+                              ['Total Price', p.quoted_price != null ? p.quoted_price.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }) : '—'],
+                            ]
+                          : [
+                              ['Assemblies', p.quantity_of_assemblies],
+                              ['Unique Parts', p.parts_count ?? 0],
+                              ['Total Price', p.quoted_price != null ? p.quoted_price.toLocaleString('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 0 }) : '—'],
+                            ]
+                        ).map(([label, value]) => (
                           <div key={String(label)}>
                             <div style={{ fontSize: 10, fontWeight: 600, letterSpacing: '0.05em', textTransform: 'uppercase', color: 'var(--gray-400)', marginBottom: 2 }}>{label}</div>
                             <div style={{ fontSize: 14, fontWeight: 600, color: 'var(--gray-700)' }}>{value}</div>
@@ -747,6 +754,7 @@ export default function Home() {
                 <table className="quote-table">
                   <thead>
                     <tr>
+                      <th>Serial</th>
                       <th>ID</th>
                       <th>Name</th>
                       <th>Assemblies</th>
@@ -758,10 +766,11 @@ export default function Home() {
                   </thead>
                   <tbody>
                     {projects.length === 0 && (
-                      <tr><td colSpan={7} style={{ color: 'var(--gray-400)', textAlign: 'center' }}>No quotes yet</td></tr>
+                      <tr><td colSpan={8} style={{ color: 'var(--gray-400)', textAlign: 'center' }}>No quotes yet</td></tr>
                     )}
                     {projects.map(p => (
                       <tr key={p.id} style={{ cursor: 'pointer' }} onClick={() => navigate(`/projects/${p.id}`)}>
+                        <td style={{ fontFamily: 'monospace', fontWeight: 600 }}>{p.serial || `M-${String(p.id).padStart(4, '0')}`}</td>
                         <td style={{ color: 'var(--gray-400)', fontFamily: 'monospace' }}>{p.id}</td>
                         <td style={{ fontWeight: 600 }}>{p.name}</td>
                         <td>{p.quantity_of_assemblies}</td>
@@ -1246,31 +1255,27 @@ function AdminUsersTable({ users, onChange }: { users: AppUser[] | null; onChang
   }
 
   return (
-    <div className="quote-section">
-      <table className="quote-table">
+    <div className="quote-section" style={{ overflowX: 'auto' }}>
+      <table className="quote-table" style={{ minWidth: 720 }}>
         <thead>
           <tr>
             <th>Name</th><th>Email</th><th>Role</th>
-            <th>Last active</th><th className="right">Visits</th><th>Can see</th>
+            <th style={{ whiteSpace: 'nowrap' }}>Last active</th><th className="right">Visits</th><th>Can see</th>
           </tr>
         </thead>
         <tbody>
           {users.map(u => (
             <tr key={u.email}>
-              <td>{u.display_name || '—'}</td>
-              <td style={{ color: 'var(--gray-500)' }}>{u.email}</td>
+              <td style={{ whiteSpace: 'nowrap' }}>{u.display_name || '—'}</td>
+              <td style={{ color: 'var(--gray-500)', wordBreak: 'break-word' }}>{u.email}</td>
               <td>{u.is_admin ? 'Admin' : 'User'}</td>
-              <td>{relTime(u.last_seen)}</td>
+              <td style={{ whiteSpace: 'nowrap' }}>{relTime(u.last_seen)}</td>
               <td className="right">{u.access_count}</td>
               <td><AccessEditor value={u.access_scope} saving={savingEmail === u.email} onSave={v => save(u.email, v)} /></td>
             </tr>
           ))}
         </tbody>
       </table>
-      <div style={{ fontSize: 12, color: 'var(--gray-500)', marginTop: 10, lineHeight: 1.6 }}>
-        <strong>“all”</strong> means the person can see every quote. To restrict someone later, set this to a vertical tag
-        (or comma-separated tags) that matches the access tag on the quotes they should see.
-      </div>
     </div>
   )
 }

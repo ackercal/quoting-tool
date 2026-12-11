@@ -28,6 +28,46 @@ export interface Release {
 
 export const RELEASES: Release[] = [
   {
+    version: '1.16.0',
+    date: '2026-12-11',
+    title: 'Edge Factory: subscription & purchase models',
+    summary: 'Rebuilt Edge Factory pricing to the Dec 2026 model, with a subscribe-or-buy choice and modular engineering support.',
+    changes: [
+      { type: 'added', text: 'Edge Factory quotes now ask whether to subscribe (lease) or purchase the cells, and the inputs and quote update to match each model.' },
+      { type: 'added', text: 'Dedicated Engineering Support is now modular: choose units and years for RPE, ME, and Manufacturing (weld/fab/fit-up) support. At least one ME or RPE unit is required in Year 1.' },
+      { type: 'changed', text: 'Cell pricing is now graduated across volume brackets (1-5 / 6-10 / … / 26+). Subscription cells include maintenance; purchased cells carry a mandatory annual maintenance line.' },
+      { type: 'changed', text: 'The quote and downloadable PDF now show Unit Price, Qty, Term, Year 1 and N-Year Total columns (with line descriptions on the PDF), matching the standard Edge Factory format.' },
+      { type: 'changed', text: 'The downloadable Edge Factory quote is now a full multi-page proposal — Machina letterhead title page, the pricing table, detailed scope per SKU, dedicated engineering support, and key terms & conditions — as a true selectable/editable text PDF.' },
+      { type: 'added', text: 'The proposal letterhead now auto-uses the vertical’s branding (Machina for Labs, the Rebellis logo for Rebellis, and “Bellator” for Bellator) and the client name from the Billing Code.' },
+      { type: 'changed', text: 'Machina Vertical and Billing Code are now required on every quote — the quote can’t be downloaded until both are set.' },
+      { type: 'fixed', text: '“Shipping Cost per Part” is now added to the part cost and priced at the outside-service margin. Before, it was left out of the cost and lowered the quoted price. Open quotes that use it should be updated.' },
+      { type: 'fixed', text: 'The last line of a parts quote now shows the blended margin instead of the internal margin alone.' },
+      { type: 'changed', text: 'The OSP Margin field now explains that it is a margin, not a markup (10% turns $100 into $111.11).' },
+    ],
+  },
+  {
+    version: '1.15.0',
+    date: '2026-12-11',
+    title: 'Serial numbers, Machina branch & easier quote viewing',
+    summary: 'Every quote now has a trackable serial, a Machina branch field, and an in-app quote preview.',
+    changes: [
+      { type: 'added', text: 'Every quote now has a unique serial number (e.g. M-0007), shown on the home cards, the quote detail page, and the downloadable quote. Existing quotes were backfilled in order.' },
+      { type: 'added', text: 'New “Machina Vertical” question on every quote (Labs / Bellator / Rebellis), shown just before the Billing Code on both parts and Edge Factory quotes, and printed on the quote.' },
+      { type: 'changed', text: 'The quote’s “Download” button now opens an in-app preview first, with the download button inside it — so you can read the quote without downloading a file.' },
+      { type: 'changed', text: 'Edge Factory home cards now show “Deployed Cells” and the total price, instead of the parts-quote assemblies/unique-parts fields.' },
+      { type: 'fixed', text: 'Fixed the Admin · Users & Access table spacing so the “Can see” column is no longer cut off, and removed the extra helper text under it.' },
+    ],
+  },
+  {
+    version: '1.14.1',
+    date: '2026-11-06',
+    title: 'Project Code is now Billing Code',
+    summary: 'Renamed the “Project Code” feature to “Billing Code” throughout the app.',
+    changes: [
+      { type: 'changed', text: 'The “Project Code” tab, list, and the code picker on a quote are now called “Billing Code.” The associated Project Name is unchanged.' },
+    ],
+  },
+  {
     version: '1.14.0',
     date: '2026-10-23',
     title: 'Shipping cost is now per assembly',

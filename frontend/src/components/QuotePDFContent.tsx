@@ -151,6 +151,7 @@ export default function QuotePDFContent({ quote }: Props) {
         </div>
         <div style={{ textAlign: 'right' }}>
           <div style={{ fontSize: 11, color: 'rgba(252,252,252,0.5)', textTransform: 'uppercase', letterSpacing: '0.08em', marginBottom: 4 }}>Quote</div>
+          {project.serial && <div style={{ fontSize: 15, fontWeight: 700, color: '#FF9900', fontFamily: 'monospace', marginBottom: 4 }}>{project.serial}</div>}
           <div style={{ fontSize: 13, color: 'rgba(252,252,252,0.75)' }}>{new Date().toLocaleDateString('en-US', { year: 'numeric', month: 'long', day: 'numeric' })}</div>
         </div>
       </div>
@@ -158,6 +159,7 @@ export default function QuotePDFContent({ quote }: Props) {
       {/* ── Project details ── */}
       <div style={{ background: '#F5F5F5', padding: '14px 40px', display: 'flex', gap: 40, borderBottom: '1px solid #E8E8E8' }}>
         {[
+          ...(project.machina_branch ? [['Vertical', project.machina_branch]] : []),
           ['Year', project.year_of_execution],
           ['Assemblies', `${project.quantity_of_assemblies} (1 first + ${num_dup_assemblies} duplicate)`],
           ['Unique Parts', parts.length],
