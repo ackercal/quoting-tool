@@ -61,7 +61,13 @@ export function buildLeaseProposal(quote: QuoteResult): jsPDF {
       2: { halign: 'right' }, 3: { halign: 'right', cellWidth: 28 },
       4: { halign: 'center', cellWidth: 56 }, 5: { halign: 'right' }, 6: { halign: 'right' },
     },
-    margin: { left: M, right: M },
+    margin: { left: M, right: M, top: 76, bottom: 44 },
+    // If the table spills onto extra pages, paint them dark (autotable adds blank/white
+    // pages by default) and keep the mark + footer on every page.
+    willDrawPage: (data) => {
+      if (data.pageNumber > 1) { fillPage(doc, W, H); pageTitle(doc, W, 'Pricing (continued)') }
+      footer(doc, W, H, String(data.pageNumber + 1).padStart(2, '0'))
+    },
   })
   const endY = (doc as unknown as { lastAutoTable?: { finalY: number } }).lastAutoTable?.finalY ?? 300
   if (endY + 24 <= H - 38) {   // only when the table leaves room above the footer
@@ -70,7 +76,6 @@ export function buildLeaseProposal(quote: QuoteResult): jsPDF {
       `${quote.total_cells ?? 0} RoboCraftsman cell(s) ${purchase ? 'purchased' : 'subscribed'}, ${years}-year commitment${purchase ? '; Cell Maintenance mandatory for 3 years' : ''}. Engineering support priced per unit per year. Excludes shipping.`,
       W - M * 2), M, endY + 16)
   }
-  footer(doc, W, H, '02')
 
   // ── Page 3 — detailed scope per SKU ──
   doc.addPage(); fillPage(doc, W, H)

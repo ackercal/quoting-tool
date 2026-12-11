@@ -141,7 +141,10 @@ export function buildPartsProposal(quote: QuoteResult): jsPDF {
     headStyles: { fillColor: ORANGE, textColor: [20, 20, 20], fontStyle: 'bold' },
     alternateRowStyles: { fillColor: [28, 28, 28] },
     columnStyles: { 0: { textColor: WHITE }, 1: { halign: 'right' }, 2: { halign: 'right' }, 3: { halign: 'right' } },
-    margin: { left: M + half + 24, right: M },
+    margin: { left: M + half + 24, right: M, top: 76, bottom: 44 },
+    willDrawPage: (data) => {
+      if (data.pageNumber > 1) { fillPage(doc, W, H); pageTitle(doc, W, 'Part breakdown (continued)'); footer(doc, W, H, String(data.pageNumber + 1).padStart(2, '0')) }
+    },
   })
   footer(doc, W, H, '02')
 
