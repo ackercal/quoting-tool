@@ -72,6 +72,14 @@ export default function LeaseQuoteView({ projectId }: Props) {
   const modeLabel = mode === 'purchase' ? 'purchase' : 'subscription'
   const totalCol = `${years}-Year Total`
   const missingMeta = !quote.project.machina_branch || !quote.project.project_code
+  const missingSupport = hasItems && !quote.support_ok
+  const blocked = missingMeta || missingSupport
+  const blockMsg = (() => {
+    const needs: string[] = []
+    if (missingMeta) needs.push('Machina Vertical & Billing Code')
+    if (missingSupport) needs.push('at least 1 unit of ME or RPE support (Year 1)')
+    return needs.length ? `Required to download: ${needs.join('; ')}` : ''
+  })()
 
   const card = (label: string, value: string, sub?: string) => (
     <div style={{ background: '#191919', borderRadius: 10, padding: '14px 18px', flex: 1, minWidth: 180 }}>
@@ -86,10 +94,10 @@ export default function LeaseQuoteView({ projectId }: Props) {
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginBottom: 20 }}>
         <div className="quote-title">{quote.project.name} — Edge Factory Quote</div>
         <div style={{ textAlign: 'right' }}>
-          <button className="btn-primary" onClick={() => setPreview(true)} disabled={!hasItems || missingMeta}
-            title={missingMeta ? 'Set the Machina Vertical and Billing Code first' : undefined}
-            style={missingMeta ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}>Download Quote</button>
-          {missingMeta && <div style={{ fontSize: 11.5, color: '#c0392b', marginTop: 4 }}>Set Machina Vertical &amp; Billing Code to download</div>}
+          <button className="btn-primary" onClick={() => setPreview(true)} disabled={!hasItems || blocked}
+            title={blockMsg || undefined}
+            style={blocked ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}>Download Quote</button>
+          {blocked && hasItems && <div style={{ fontSize: 11.5, color: '#c0392b', marginTop: 4 }}>{blockMsg}</div>}
         </div>
       </div>
       <div style={{ borderBottom: '1px solid var(--gray-200)', marginBottom: 20 }} />
