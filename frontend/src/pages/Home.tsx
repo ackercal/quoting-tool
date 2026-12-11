@@ -1033,6 +1033,41 @@ export default function Home() {
               </p>
             </div>
 
+            {/* ── Edge Factory (subscription / purchase) rules ── */}
+            <div style={{ marginBottom: 36 }}>
+              <div className="section-heading" style={{ marginTop: 0, marginBottom: 6, fontSize: 16 }}>Edge Factory Quotes (Cell Subscription &amp; Purchase)</div>
+              <p style={{ fontSize: 14, color: 'var(--gray-600)', lineHeight: 1.75 }}>
+                Alongside selling parts, the tool quotes <strong>Edge Factory</strong> deals — leasing or buying RoboCraftsman cells. When you create a quote you choose a business model, and the inputs and pricing follow these rules:
+              </p>
+              <ul style={{ fontSize: 14, color: 'var(--gray-600)', lineHeight: 1.8, marginTop: 10, paddingLeft: 20 }}>
+                <li><strong>Two models.</strong> <strong>Cell Subscription</strong> (default) is an annual price per cell that <em>includes</em> cell maintenance. <strong>Cell Purchase</strong> is a one-time purchase price per cell plus a <strong>mandatory annual Cell Maintenance</strong> line.</li>
+                <li><strong>Graduated cell pricing.</strong> The per-cell rate steps down as the total cell count crosses brackets (1–5, 6–10, 11–15, 16–20, 21–25, 26+). Each bracket's rate applies only to the cells that fall in it — like tax brackets (e.g. 23 cells = 5 at the 1–5 rate + 5 at 6–10 + …).</li>
+                <li><strong>Installation &amp; Training.</strong> $103,000 one-time per cell (required per site). <strong>Manufacturing</strong> Installation &amp; Training is optional, priced per unit.</li>
+                <li><strong>Dedicated Engineering Support.</strong> Ordered separately as units × years: <strong>RPE</strong> and <strong>ME</strong> at $309,000/unit/yr, and <strong>Manufacturing (weld/fab/fit-up)</strong> at $221,000/unit/yr.</li>
+                <li><strong>Commitment &amp; discount.</strong> Minimum 3-year term. Terms of <strong>5+ years</strong> get a <strong>5% discount</strong> on the recurring (annual) cell price.</li>
+                <li><strong>Laser welding</strong> is an optional annual subscription per system.</li>
+              </ul>
+              <div style={{ background: 'var(--orange-soft, #fff3e0)', border: '1px solid var(--orange, #FF9900)', borderRadius: 10, padding: '12px 16px', marginTop: 12, fontSize: 13.5, color: 'var(--gray-800)', lineHeight: 1.7 }}>
+                <strong>Required to download a quote.</strong> Every quote needs a <strong>Machina Vertical</strong> (Labs / Bellator / Rebellis) and a <strong>Billing Code</strong>. Edge Factory quotes additionally require <strong>at least 1 unit of ME or RPE support in Year 1</strong> (per site). Until these are set, the Download button stays disabled.
+              </div>
+            </div>
+
+            {/* ── Serial numbers & verticals ── */}
+            <div style={{ marginBottom: 36 }}>
+              <div className="section-heading" style={{ marginTop: 0, marginBottom: 6, fontSize: 16 }}>Serial Numbers &amp; Verticals</div>
+              <p style={{ fontSize: 14, color: 'var(--gray-600)', lineHeight: 1.75 }}>
+                Every quote is assigned a unique <strong>serial number</strong> (e.g. <strong>M-0012</strong>) when it's created, so it can be tracked and referenced. The <strong>Machina Vertical</strong> you pick sets the branding on the downloadable quote — the Machina logo for Labs, the Rebellis logo for Rebellis, and an orange "Bellator" mark for Bellator — and the customer name is pulled from the linked Billing Code.
+              </p>
+            </div>
+
+            {/* ── Frozen snapshots ── */}
+            <div style={{ marginBottom: 36 }}>
+              <div className="section-heading" style={{ marginTop: 0, marginBottom: 6, fontSize: 16 }}>Quotes Are Frozen Snapshots</div>
+              <p style={{ fontSize: 14, color: 'var(--gray-600)', lineHeight: 1.75 }}>
+                A quote is a <strong>frozen snapshot</strong>, not a live recalculation. Editing a quote's inputs, or a change to the underlying pricing, never silently changes an existing quote — instead it's flagged as <strong>out of date</strong>, and you click <strong>Update quote</strong> to regenerate it (the prior version is archived). This keeps quotes you've already sent stable.
+              </p>
+            </div>
+
             <div style={{ borderBottom: '1px solid var(--gray-200)', margin: '8px 0 36px' }} />
 
             {/* ── Kept reference sections ── */}
