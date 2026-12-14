@@ -148,15 +148,3 @@ export interface ProjectCodeEvent {
   changed_by: string | null; changed_by_name: string | null; changed_at: string
 }
 
-export interface SalesforceAccount { id: string; name: string }
-export interface SalesforceOpportunity {
-  id: string; name: string; account_id: string | null; stage: string | null
-  is_closed: boolean; is_won: boolean
-}
-export interface SalesforceOptions {
-  accounts: SalesforceAccount[]
-  opportunities: SalesforceOpportunity[]
-  fetched_at: number
-  stale: boolean
-  error?: string
-}

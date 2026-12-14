@@ -3,5 +3,10 @@ frontend/dist
 backend/__pycache__
 backend/*.db
 backend/*.pyc
+# Secrets / local config — must never be copied into the image (prod uses App Service settings)
+backend/*.local.json
+backend/sf_config.local.json
+backend/sf_cache.json
+.env
 .claude
 *.bat

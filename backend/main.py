@@ -1,12 +1,13 @@
 from fastapi import FastAPI, HTTPException, Request, Depends, BackgroundTasks
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
+from pydantic import BaseModel, Field
 from typing import Optional
 import sqlite3
 import base64
 import json
 import os
 import hashlib
+import threading
 import dataclasses
 
 from database import get_conn, init_db, ADMIN_EMAIL, ADMIN_NAME
@@ -158,33 +159,33 @@ def _can_see(project_row, user: dict) -> bool:
 
 class ProjectCreate(BaseModel):
     name: str
-    quantity_of_assemblies: int = 1
+    quantity_of_assemblies: int = Field(1, ge=1)
     material_type: Optional[str] = None
-    internal_margin: float = 0.70
-    year_of_execution: int = 2026
-    assembly_pp_internal: float = 0
-    assembly_pp_external: float = 0
-    assembly_first_part_setup: float = 0
-    setup_splitting_hrs: float = 0
-    shipping_cost: float = 0
-    osp_margin: float = 0.10
+    internal_margin: float = Field(0.70, ge=0, lt=1)
+    year_of_execution: int = Field(2026, ge=2026, le=2028)
+    assembly_pp_internal: float = Field(0, ge=0)
+    assembly_pp_external: float = Field(0, ge=0)
+    assembly_first_part_setup: float = Field(0, ge=0)
+    setup_splitting_hrs: float = Field(0, ge=0)
+    shipping_cost: float = Field(0, ge=0)
+    osp_margin: float = Field(0.10, ge=0, lt=1)
     labor_constants: str = "formed_parts"
     internal_notes: Optional[str] = None
     is_active: int = 1
     quote_status: str = "Open"  # 'Open' | 'Closed Won' | 'Not Used'
     # business model: 'parts' (sell parts) | 'lease' (Edge Factory)
     business_model: str = "parts"
-    lease_years: int = 3
+    lease_years: int = Field(3, ge=3)
     # Edge Factory mode + dedicated engineering support (lease only)
     lease_mode: Optional[str] = None            # 'subscription' | 'purchase'
-    support_me_units: Optional[int] = None
-    support_me_years: Optional[int] = None
-    support_rpe_units: Optional[int] = None
-    support_rpe_years: Optional[int] = None
-    support_mfg_units: Optional[int] = None
-    support_mfg_years: Optional[int] = None
-    mfg_install_units: Optional[int] = None
-    cell_install_price: Optional[float] = None  # negotiated install total; None = list price
+    support_me_units: Optional[int] = Field(None, ge=0)
+    support_me_years: Optional[int] = Field(None, ge=0)
+    support_rpe_units: Optional[int] = Field(None, ge=0)
+    support_rpe_years: Optional[int] = Field(None, ge=0)
+    support_mfg_units: Optional[int] = Field(None, ge=0)
+    support_mfg_years: Optional[int] = Field(None, ge=0)
+    mfg_install_units: Optional[int] = Field(None, ge=0)
+    cell_install_price: Optional[float] = Field(None, ge=0)  # negotiated install total; None = list price
     # authorship & visibility (author is set from identity on create;
     # author/access_tag are editable by an admin on update)
     author_email: Optional[str] = None
@@ -230,22 +231,22 @@ class AckVersion(BaseModel):
 
 class PartCreate(BaseModel):
     name: str = "New Part"
-    quantity_per_assembly: int = 1
-    forming_time_hrs: float = 0
-    scanning_time_hrs: float = 0
-    cutting_time_hrs: float = 0
-    est_pre_if_procedures: int = 5
-    est_if_procedures: int = 5
-    parts_per_sheet: int = 1
-    cost_per_sheet: float = 0
-    ht_cost_per_part: float = 0
-    unistrut: int = 0
+    quantity_per_assembly: int = Field(1, ge=1)
+    forming_time_hrs: float = Field(0, ge=0)
+    scanning_time_hrs: float = Field(0, ge=0)
+    cutting_time_hrs: float = Field(0, ge=0)
+    est_pre_if_procedures: int = Field(5, ge=0)
+    est_if_procedures: int = Field(5, ge=0)
+    parts_per_sheet: int = Field(1, ge=1)
+    cost_per_sheet: float = Field(0, ge=0)
+    ht_cost_per_part: float = Field(0, ge=0)
+    unistrut: int = Field(0, ge=0)
     robot_strength: str = "Small"
-    pp_internal: float = 0
-    pp_external: float = 0
-    first_part_additional_setup: float = 0
-    setup_skirt_path_plan_sim_hrs: float = 4
-    shipping_cost_per_part: float = 0
+    pp_internal: float = Field(0, ge=0)
+    pp_external: float = Field(0, ge=0)
+    first_part_additional_setup: float = Field(0, ge=0)
+    setup_skirt_path_plan_sim_hrs: float = Field(4, ge=0)
+    shipping_cost_per_part: float = Field(0, ge=0)
     manufacturing_method: str = "roboformed"
     other_mfg_internal: int = 1
     other_mfg_cost: float = 0
@@ -1142,30 +1143,45 @@ def _capture_version(conn, pid: int, user: dict, label: str, min_gap_seconds: in
         print(f"[capture_version] project {pid} failed: {e}")
 
 
+# Serializes the historical-pricing global patch below. FastAPI runs sync routes in a
+# threadpool, so without this two concurrent price-history calls could read each other's
+# patched constants and return wrong numbers. Held from patch until restore() releases it.
+_PRICING_LOCK = threading.Lock()
+
+
 def _apply_pricing(rates: dict, labor_era: str):
     """Temporarily patch the calc module's pricing constants (rates + labor/part tables) to a
-    historical set. Returns a restore() callable. Robot-improvement / trial / project-hours and
-    the labor roles were unchanged across versions, so only rates + labor/part tables are swapped."""
-    saved = {n: getattr(_calc, n) for n in (
-        "HOURLY_RATES", "LABOR_HOURS_FORMED_PARTS", "LABOR_HOURS_CUSTOM_AUTO",
-        "PART_HOURS_FORMED_PARTS", "PART_HOURS_CUSTOM_AUTO", "LABOR_HOURS_SETS", "PART_HOURS_SETS")}
+    historical set. Returns a restore() callable that MUST be called (it releases the lock).
+    Robot-improvement / trial / project-hours and the labor roles were unchanged across
+    versions, so only rates + labor/part tables are swapped."""
+    _PRICING_LOCK.acquire()
+    try:
+        saved = {n: getattr(_calc, n) for n in (
+            "HOURLY_RATES", "LABOR_HOURS_FORMED_PARTS", "LABOR_HOURS_CUSTOM_AUTO",
+            "PART_HOURS_FORMED_PARTS", "PART_HOURS_CUSTOM_AUTO", "LABOR_HOURS_SETS", "PART_HOURS_SETS")}
 
-    patched_rates = dict(saved["HOURLY_RATES"])
-    for k in ("Small", "Medium", "Large"):
-        patched_rates[k] = {2026: rates[k], 2027: rates[k], 2028: rates[k]}
-    _calc.HOURLY_RATES = patched_rates
+        patched_rates = dict(saved["HOURLY_RATES"])
+        for k in ("Small", "Medium", "Large"):
+            patched_rates[k] = {2026: rates[k], 2027: rates[k], 2028: rates[k]}
+        _calc.HOURLY_RATES = patched_rates
 
-    if labor_era == "legacy":
-        _calc.LABOR_HOURS_FORMED_PARTS = _legacy.OLD_LABOR_FORMED_PARTS
-        _calc.LABOR_HOURS_CUSTOM_AUTO  = _legacy.OLD_LABOR_CUSTOM_AUTO
-        _calc.PART_HOURS_FORMED_PARTS  = _legacy.OLD_PART_HOURS_FORMED
-        _calc.PART_HOURS_CUSTOM_AUTO   = _legacy.OLD_PART_HOURS_CUSTOM
-        _calc.LABOR_HOURS_SETS = {"formed_parts": _legacy.OLD_LABOR_FORMED_PARTS, "custom_auto": _legacy.OLD_LABOR_CUSTOM_AUTO}
-        _calc.PART_HOURS_SETS  = {"formed_parts": _legacy.OLD_PART_HOURS_FORMED, "custom_auto": _legacy.OLD_PART_HOURS_CUSTOM}
+        if labor_era == "legacy":
+            _calc.LABOR_HOURS_FORMED_PARTS = _legacy.OLD_LABOR_FORMED_PARTS
+            _calc.LABOR_HOURS_CUSTOM_AUTO  = _legacy.OLD_LABOR_CUSTOM_AUTO
+            _calc.PART_HOURS_FORMED_PARTS  = _legacy.OLD_PART_HOURS_FORMED
+            _calc.PART_HOURS_CUSTOM_AUTO   = _legacy.OLD_PART_HOURS_CUSTOM
+            _calc.LABOR_HOURS_SETS = {"formed_parts": _legacy.OLD_LABOR_FORMED_PARTS, "custom_auto": _legacy.OLD_LABOR_CUSTOM_AUTO}
+            _calc.PART_HOURS_SETS  = {"formed_parts": _legacy.OLD_PART_HOURS_FORMED, "custom_auto": _legacy.OLD_PART_HOURS_CUSTOM}
+    except Exception:
+        _PRICING_LOCK.release()
+        raise
 
     def restore():
-        for n, v in saved.items():
-            setattr(_calc, n, v)
+        try:
+            for n, v in saved.items():
+                setattr(_calc, n, v)
+        finally:
+            _PRICING_LOCK.release()
     return restore
 
 

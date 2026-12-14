@@ -79,7 +79,7 @@ export default function LeaseForm({ project, onUpdate }: Props) {
   const set = (key: keyof Project, value: unknown) => setForm(f => ({ ...f, [key]: value }))
   const purchase = (form.lease_mode ?? 'subscription') === 'purchase'
   const totalCells = qty.Small + qty.Medium + qty.Large
-  const CELL_INSTALL = 103000
+  const CELL_INSTALL = 103000  // display only; must match LEASE_CELL_INSTALL in backend/calculations.py
   const installList = totalCells * CELL_INSTALL
   const installPrice = form.cell_install_price ?? installList
   const installDiscounted = form.cell_install_price != null && form.cell_install_price < installList
