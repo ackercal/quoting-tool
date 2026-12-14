@@ -160,7 +160,6 @@ class ProjectCreate(BaseModel):
     name: str
     quantity_of_assemblies: int = 1
     material_type: Optional[str] = None
-    ht_type: Optional[str] = None
     internal_margin: float = 0.70
     year_of_execution: int = 2026
     assembly_pp_internal: float = 0
@@ -232,17 +231,11 @@ class AckVersion(BaseModel):
 class PartCreate(BaseModel):
     name: str = "New Part"
     quantity_per_assembly: int = 1
-    skirted_geometry_file: Optional[str] = None
-    minimum_thickness_mm: Optional[float] = None
-    on_cell_surface_finish_ra: Optional[float] = None
-    profile_tolerance_mm: Optional[float] = None
     forming_time_hrs: float = 0
     scanning_time_hrs: float = 0
     cutting_time_hrs: float = 0
-    stress_relief_time_hrs: float = 0
     est_pre_if_procedures: int = 5
     est_if_procedures: int = 5
-    sheet_type: Optional[str] = None
     parts_per_sheet: int = 1
     cost_per_sheet: float = 0
     ht_cost_per_part: float = 0
@@ -348,15 +341,15 @@ def create_project(data: ProjectCreate, user: dict = Depends(current_user)):
     mfg_install = int(data.mfg_install_units) if data.mfg_install_units is not None else 0
     c = conn.execute(
         """INSERT INTO projects
-           (name,quantity_of_assemblies,material_type,ht_type,internal_margin,
+           (name,quantity_of_assemblies,material_type,internal_margin,
             year_of_execution,assembly_pp_internal,assembly_pp_external,
             assembly_first_part_setup,setup_splitting_hrs,shipping_cost,osp_margin,
             labor_constants,internal_notes,is_active,author_email,author_name,access_tag,project_code,quote_status,
             business_model,lease_years,machina_branch,lease_mode,
             support_me_units,support_me_years,support_rpe_units,support_rpe_years,
             support_mfg_units,support_mfg_years,mfg_install_units,cell_install_price)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-        (data.name, data.quantity_of_assemblies, data.material_type, data.ht_type,
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (data.name, data.quantity_of_assemblies, data.material_type,
          data.internal_margin, data.year_of_execution, data.assembly_pp_internal,
          data.assembly_pp_external, data.assembly_first_part_setup,
          data.setup_splitting_hrs, data.shipping_cost, data.osp_margin,
@@ -431,7 +424,7 @@ def update_project(pid: int, data: ProjectUpdate, user: dict = Depends(current_u
     lease_mode = data.lease_mode if data.lease_mode in ("subscription", "purchase") else existing["lease_mode"]
     conn.execute(
         """UPDATE projects SET
-           name=?,quantity_of_assemblies=?,material_type=?,ht_type=?,
+           name=?,quantity_of_assemblies=?,material_type=?,
            internal_margin=?,year_of_execution=?,assembly_pp_internal=?,
            assembly_pp_external=?,assembly_first_part_setup=?,
            setup_splitting_hrs=?,shipping_cost=?,osp_margin=?,
@@ -442,7 +435,7 @@ def update_project(pid: int, data: ProjectUpdate, user: dict = Depends(current_u
            support_mfg_units=?,support_mfg_years=?,mfg_install_units=?,cell_install_price=?,
            updated_at=datetime('now')
            WHERE id=?""",
-        (data.name, data.quantity_of_assemblies, data.material_type, data.ht_type,
+        (data.name, data.quantity_of_assemblies, data.material_type,
          data.internal_margin, data.year_of_execution, data.assembly_pp_internal,
          data.assembly_pp_external, data.assembly_first_part_setup,
          data.setup_splitting_hrs, data.shipping_cost, data.osp_margin,
@@ -486,14 +479,14 @@ def duplicate_project(pid: int, user: dict = Depends(current_user)):
 
     c = conn.execute(
         """INSERT INTO projects
-           (name,quantity_of_assemblies,material_type,ht_type,internal_margin,
+           (name,quantity_of_assemblies,material_type,internal_margin,
             year_of_execution,assembly_pp_internal,assembly_pp_external,
             assembly_first_part_setup,setup_splitting_hrs,shipping_cost,osp_margin,
             labor_constants,internal_notes,is_active,author_email,author_name,access_tag,
             machina_branch)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (f"Copy of {src['name']}", src['quantity_of_assemblies'], src['material_type'],
-         src['ht_type'], src['internal_margin'], src['year_of_execution'],
+         src['internal_margin'], src['year_of_execution'],
          src['assembly_pp_internal'], src['assembly_pp_external'],
          src['assembly_first_part_setup'], src['setup_splitting_hrs'],
          src['shipping_cost'], src['osp_margin'], src['labor_constants'],
@@ -507,21 +500,19 @@ def duplicate_project(pid: int, user: dict = Depends(current_user)):
     for pt in parts:
         conn.execute(
             """INSERT INTO parts
-               (project_id,name,quantity_per_assembly,skirted_geometry_file,
-                minimum_thickness_mm,on_cell_surface_finish_ra,profile_tolerance_mm,
-                forming_time_hrs,scanning_time_hrs,cutting_time_hrs,stress_relief_time_hrs,
-                est_pre_if_procedures,est_if_procedures,sheet_type,parts_per_sheet,
+               (project_id,name,quantity_per_assembly,
+                forming_time_hrs,scanning_time_hrs,cutting_time_hrs,
+                est_pre_if_procedures,est_if_procedures,parts_per_sheet,
                 cost_per_sheet,ht_cost_per_part,unistrut,robot_strength,
                 pp_internal,pp_external,first_part_additional_setup,
                 setup_skirt_path_plan_sim_hrs,shipping_cost_per_part,
                 manufacturing_method,other_mfg_internal,other_mfg_cost,other_mfg_cost_dup,
                 custom_robot_cost_per_hr,internal_notes,sort_order)
-               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-            (new_pid, pt['name'], pt['quantity_per_assembly'], pt['skirted_geometry_file'],
-             pt['minimum_thickness_mm'], pt['on_cell_surface_finish_ra'], pt['profile_tolerance_mm'],
+               VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            (new_pid, pt['name'], pt['quantity_per_assembly'],
              pt['forming_time_hrs'], pt['scanning_time_hrs'], pt['cutting_time_hrs'],
-             pt['stress_relief_time_hrs'], pt['est_pre_if_procedures'], pt['est_if_procedures'],
-             pt['sheet_type'], pt['parts_per_sheet'], pt['cost_per_sheet'], pt['ht_cost_per_part'],
+             pt['est_pre_if_procedures'], pt['est_if_procedures'],
+             pt['parts_per_sheet'], pt['cost_per_sheet'], pt['ht_cost_per_part'],
              pt['unistrut'], pt['robot_strength'], pt['pp_internal'], pt['pp_external'],
              pt['first_part_additional_setup'], pt['setup_skirt_path_plan_sim_hrs'],
              pt['shipping_cost_per_part'], pt['manufacturing_method'], pt['other_mfg_internal'],
@@ -546,21 +537,19 @@ def create_part(pid: int, data: PartCreate, user: dict = Depends(current_user)):
         raise HTTPException(404, "Project not found")
     c = conn.execute(
         """INSERT INTO parts
-           (project_id,name,quantity_per_assembly,skirted_geometry_file,
-            minimum_thickness_mm,on_cell_surface_finish_ra,profile_tolerance_mm,
-            forming_time_hrs,scanning_time_hrs,cutting_time_hrs,stress_relief_time_hrs,
-            est_pre_if_procedures,est_if_procedures,sheet_type,parts_per_sheet,
+           (project_id,name,quantity_per_assembly,
+            forming_time_hrs,scanning_time_hrs,cutting_time_hrs,
+            est_pre_if_procedures,est_if_procedures,parts_per_sheet,
             cost_per_sheet,ht_cost_per_part,unistrut,robot_strength,
             pp_internal,pp_external,first_part_additional_setup,
             setup_skirt_path_plan_sim_hrs,shipping_cost_per_part,
             manufacturing_method,other_mfg_internal,other_mfg_cost,other_mfg_cost_dup,
             custom_robot_cost_per_hr,internal_notes,sort_order)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
-        (pid, data.name, data.quantity_per_assembly, data.skirted_geometry_file,
-         data.minimum_thickness_mm, data.on_cell_surface_finish_ra, data.profile_tolerance_mm,
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+        (pid, data.name, data.quantity_per_assembly,
          data.forming_time_hrs, data.scanning_time_hrs, data.cutting_time_hrs,
-         data.stress_relief_time_hrs, data.est_pre_if_procedures, data.est_if_procedures,
-         data.sheet_type, data.parts_per_sheet, data.cost_per_sheet, data.ht_cost_per_part,
+         data.est_pre_if_procedures, data.est_if_procedures,
+         data.parts_per_sheet, data.cost_per_sheet, data.ht_cost_per_part,
          data.unistrut, data.robot_strength, data.pp_internal, data.pp_external,
          data.first_part_additional_setup, data.setup_skirt_path_plan_sim_hrs,
          data.shipping_cost_per_part, data.manufacturing_method, data.other_mfg_internal,
@@ -581,10 +570,9 @@ def update_part(part_id: int, data: PartUpdate, user: dict = Depends(current_use
     conn = get_conn()
     conn.execute(
         """UPDATE parts SET
-           name=?,quantity_per_assembly=?,skirted_geometry_file=?,
-           minimum_thickness_mm=?,on_cell_surface_finish_ra=?,profile_tolerance_mm=?,
-           forming_time_hrs=?,scanning_time_hrs=?,cutting_time_hrs=?,stress_relief_time_hrs=?,
-           est_pre_if_procedures=?,est_if_procedures=?,sheet_type=?,parts_per_sheet=?,
+           name=?,quantity_per_assembly=?,
+           forming_time_hrs=?,scanning_time_hrs=?,cutting_time_hrs=?,
+           est_pre_if_procedures=?,est_if_procedures=?,parts_per_sheet=?,
            cost_per_sheet=?,ht_cost_per_part=?,unistrut=?,robot_strength=?,
            pp_internal=?,pp_external=?,first_part_additional_setup=?,
            setup_skirt_path_plan_sim_hrs=?,shipping_cost_per_part=?,
@@ -592,11 +580,10 @@ def update_part(part_id: int, data: PartUpdate, user: dict = Depends(current_use
            custom_robot_cost_per_hr=?,internal_notes=?,sort_order=?,
            updated_at=datetime('now')
            WHERE id=?""",
-        (data.name, data.quantity_per_assembly, data.skirted_geometry_file,
-         data.minimum_thickness_mm, data.on_cell_surface_finish_ra, data.profile_tolerance_mm,
+        (data.name, data.quantity_per_assembly,
          data.forming_time_hrs, data.scanning_time_hrs, data.cutting_time_hrs,
-         data.stress_relief_time_hrs, data.est_pre_if_procedures, data.est_if_procedures,
-         data.sheet_type, data.parts_per_sheet, data.cost_per_sheet, data.ht_cost_per_part,
+         data.est_pre_if_procedures, data.est_if_procedures,
+         data.parts_per_sheet, data.cost_per_sheet, data.ht_cost_per_part,
          data.unistrut, data.robot_strength, data.pp_internal, data.pp_external,
          data.first_part_additional_setup, data.setup_skirt_path_plan_sim_hrs,
          data.shipping_cost_per_part, data.manufacturing_method, data.other_mfg_internal,

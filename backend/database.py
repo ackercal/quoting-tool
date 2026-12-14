@@ -27,7 +27,6 @@ def init_db():
         name                    TEXT    NOT NULL,
         quantity_of_assemblies  INTEGER NOT NULL DEFAULT 1,
         material_type           TEXT,
-        ht_type                 TEXT,
         internal_margin         REAL    NOT NULL DEFAULT 0.70,
         year_of_execution       INTEGER NOT NULL DEFAULT 2026,
         assembly_pp_internal    REAL    NOT NULL DEFAULT 0,
@@ -100,21 +99,14 @@ def init_db():
         project_id                  INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
         name                        TEXT    NOT NULL DEFAULT 'New Part',
         quantity_per_assembly       INTEGER NOT NULL DEFAULT 1,
-        -- geometry / requirements (stored, not used in math)
-        skirted_geometry_file       TEXT,
-        minimum_thickness_mm        REAL,
-        on_cell_surface_finish_ra   REAL,
-        profile_tolerance_mm        REAL,
         -- robot time
         forming_time_hrs            REAL    NOT NULL DEFAULT 0,
         scanning_time_hrs           REAL    NOT NULL DEFAULT 0,
         cutting_time_hrs            REAL    NOT NULL DEFAULT 0,
-        stress_relief_time_hrs      REAL    NOT NULL DEFAULT 0,
         -- forming trial count
         est_pre_if_procedures       INTEGER NOT NULL DEFAULT 5,
         est_if_procedures           INTEGER NOT NULL DEFAULT 5,
         -- sheet stock
-        sheet_type                  TEXT,
         parts_per_sheet             INTEGER NOT NULL DEFAULT 1,
         cost_per_sheet              REAL    NOT NULL DEFAULT 0,
         -- HT
@@ -304,6 +296,15 @@ def init_db():
         "ALTER TABLE projects ADD COLUMN mfg_install_units INTEGER NOT NULL DEFAULT 0",
         # Negotiated Cell Installation & Training total override (v1.17); NULL = list price
         "ALTER TABLE projects ADD COLUMN cell_install_price REAL",
+        # Drop columns that were stored but never used in the UI or the math (v1.17).
+        # SQLite 3.35+ supports DROP COLUMN; on older builds the try/except below no-ops.
+        "ALTER TABLE projects DROP COLUMN ht_type",
+        "ALTER TABLE parts DROP COLUMN skirted_geometry_file",
+        "ALTER TABLE parts DROP COLUMN minimum_thickness_mm",
+        "ALTER TABLE parts DROP COLUMN on_cell_surface_finish_ra",
+        "ALTER TABLE parts DROP COLUMN profile_tolerance_mm",
+        "ALTER TABLE parts DROP COLUMN stress_relief_time_hrs",
+        "ALTER TABLE parts DROP COLUMN sheet_type",
     ]:
         try:
             c.execute(migration)

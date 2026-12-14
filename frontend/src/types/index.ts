@@ -3,7 +3,6 @@ export interface Project {
   name: string;
   quantity_of_assemblies: number;
   material_type: string | null;
-  ht_type: string | null;
   internal_margin: number;
   year_of_execution: number;
   assembly_pp_internal: number;
@@ -108,17 +107,11 @@ export interface Part {
   project_id: number;
   name: string;
   quantity_per_assembly: number;
-  skirted_geometry_file: string | null;
-  minimum_thickness_mm: number | null;
-  on_cell_surface_finish_ra: number | null;
-  profile_tolerance_mm: number | null;
   forming_time_hrs: number;
   scanning_time_hrs: number;
   cutting_time_hrs: number;
-  stress_relief_time_hrs: number;
   est_pre_if_procedures: number;
   est_if_procedures: number;
-  sheet_type: string | null;
   parts_per_sheet: number;
   cost_per_sheet: number;
   ht_cost_per_part: number;
