@@ -38,7 +38,6 @@ export default function LeaseQuotePDFContent({ quote }: Props) {
           ['Model', mode === 'purchase' ? 'Cell Purchase' : 'Cell Subscription'],
           ['Commitment', `${years} years`],
           ['RoboCraftsman Cells', `${quote.total_cells ?? 0}`],
-          ...(quote.discount_applied ? [['Multi-year Discount', '5% (5+ years)']] : []),
         ].map(([label, value]) => (
           <div key={label}>
             <div style={{ fontSize: 10, fontWeight: 700, letterSpacing: '0.06em', textTransform: 'uppercase', color: '#6B6B6B', marginBottom: 2 }}>{label}</div>
@@ -86,7 +85,7 @@ export default function LeaseQuotePDFContent({ quote }: Props) {
           <tbody>
             {rows.map((r, i) => (
               <tr key={i}>
-                <td style={{ ...td, fontWeight: 600, verticalAlign: 'top' }}>{r.item}{r.discounted && <span style={{ color: '#256a3a', fontWeight: 600, fontSize: 10, marginLeft: 4 }}>−5%</span>}</td>
+                <td style={{ ...td, fontWeight: 600, verticalAlign: 'top' }}>{r.item}</td>
                 <td style={{ ...td, fontSize: 11, color: '#555', verticalAlign: 'top' }}>{r.description}</td>
                 <td style={{ ...td, textAlign: 'right', verticalAlign: 'top' }}>{$(r.unitPrice)}</td>
                 <td style={{ ...td, textAlign: 'right', verticalAlign: 'top' }}>{r.quantity}</td>

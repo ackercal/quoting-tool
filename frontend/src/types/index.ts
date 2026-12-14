@@ -74,7 +74,6 @@ export interface LeaseLine {
   recurring: boolean;
   year1: number;
   total: number;             // N-year (commitment) total
-  discounted: boolean;
 }
 
 export interface LeaseYear {
@@ -251,11 +250,8 @@ export interface QuoteResult {
   year1_total?: number;
   lease_years?: number;
   total_cells?: number;
-  discount_applied?: boolean;
-  discount_pct?: number;
   setup_total?: number;
   annual_total?: number;
-  annual_savings?: number;
   support_ok?: boolean;
   line_items?: LeaseLine[];
   year_schedule?: LeaseYear[];

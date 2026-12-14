@@ -138,14 +138,8 @@ export default function LeaseQuoteView({ projectId }: Props) {
           <div style={{ display: 'flex', gap: 12, marginBottom: 16, flexWrap: 'wrap' }}>
             {card('Total Contract Price', $(quote.total_contract ?? 0), `${years}-year ${modeLabel}`)}
             {card('Year 1', $(quote.year1_total ?? 0), 'First-year invoice')}
-            {card('Annual (recurring)', $(quote.annual_total ?? 0), quote.discount_applied ? '5% discount applied' : 'per year')}
+            {card('Annual (recurring)', $(quote.annual_total ?? 0), 'per year')}
           </div>
-
-          {quote.discount_applied && (
-            <div style={{ background: '#e6f4ea', border: '1px solid #b7e0c3', borderRadius: 10, padding: '10px 14px', marginBottom: 20, fontSize: 13, color: '#256a3a' }}>
-              <strong>5% multi-year discount applied</strong> — the term is {years} years (5+), so the recurring annual {mode === 'purchase' ? 'maintenance' : 'cell'} price is reduced by 5% (saving {$(quote.annual_savings ?? 0)} over the term).
-            </div>
-          )}
 
           {/* Annual cost by year (chart) */}
           <div className="section-heading" style={{ marginTop: 0 }}>Annual Cost by Year</div>
@@ -170,7 +164,7 @@ export default function LeaseQuoteView({ projectId }: Props) {
               <tbody>
                 {rows.map((r, i) => (
                   <tr key={i}>
-                    <td style={{ ...td, fontWeight: 600 }}>{r.item}{r.discounted && <span style={{ color: '#256a3a', fontWeight: 600, fontSize: 11, marginLeft: 6 }}>−5%</span>}</td>
+                    <td style={{ ...td, fontWeight: 600 }}>{r.item}</td>
                     <td style={{ ...td, textAlign: 'right' }}>{$(r.unitPrice)}</td>
                     <td style={{ ...td, textAlign: 'right' }}>{r.quantity}</td>
                     <td style={{ ...td, textAlign: 'center' }}>{r.term}</td>

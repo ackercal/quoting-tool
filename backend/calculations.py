@@ -682,8 +682,6 @@ def calc_project_quote(project: ProjectInputs, parts: list[PartInputs]) -> dict:
 # ── Cell-lease pricing (Edge Factory) ─────────────────────────────────────────
 # All values below are PRICES (not costs) — no margin is applied to a lease quote.
 LEASE_MIN_YEARS          = 3     # minimum commitment length (whole years)
-LEASE_LONGTERM_YEARS     = 5     # length at/above which the multi-year discount applies
-LEASE_LONGTERM_DISCOUNT  = 0.05  # 5% off the recurring (annual) cell price for 5+ year terms
 
 # Edge Factory pricing (Dec 2026 model). Two modes: 'subscription' (default) and 'purchase'.
 # Cell-count brackets are GRADUATED (marginal, like tax brackets): each rate applies only to
@@ -748,15 +746,12 @@ def calc_lease_quote(project: dict, lease_items: list[dict], lease_misc: list[di
     `lease_items` are rows with kind ('robot'|'laser'), robot_type (robots) and quantity.
     Engineering support (ME/RPE/MFG units+years), the manufacturing install count and the
     mode live on `project`. `lease_misc` are extra priced items (setup_price + annual_price).
-    Cell-count pricing is GRADUATED across brackets; the 5% multi-year discount applies to the
-    recurring (annual) cell-related lines for 5+ year terms. Columns: Year 1 and N-Year Total."""
+    Cell-count pricing is GRADUATED across brackets. Columns: Year 1 and N-Year Total."""
     lease_misc = lease_misc or []
     years = max(int(project.get("lease_years") or LEASE_MIN_YEARS), LEASE_MIN_YEARS)
     mode = project.get("lease_mode") or "subscription"
     if mode not in ("subscription", "purchase"):
         mode = "subscription"
-    discount = LEASE_LONGTERM_DISCOUNT if years >= LEASE_LONGTERM_YEARS else 0.0
-    factor = 1.0 - discount
 
     robots = [it for it in lease_items if it.get("kind") == "robot" and int(it.get("quantity") or 0) > 0]
     lasers = [it for it in lease_items if it.get("kind") == "laser" and int(it.get("quantity") or 0) > 0]
@@ -769,7 +764,6 @@ def calc_lease_quote(project: dict, lease_items: list[dict], lease_misc: list[di
 
     lines: list[dict] = []
     annual_by_year = [0.0] * years
-    savings = [0.0]
 
     def push_onetime(sku, label, desc, unit, qty):
         amt = unit * qty
@@ -777,9 +771,9 @@ def calc_lease_quote(project: dict, lease_items: list[dict], lease_misc: list[di
             return
         lines.append({"sku": sku, "label": label, "description": desc, "unit_price": unit,
                       "quantity": qty, "term": "One-time", "years": 0, "recurring": False,
-                      "year1": amt, "total": amt, "discounted": False})
+                      "year1": amt, "total": amt})
 
-    def push_annual(sku, label, desc, unit, qty, run_years, base_unit=None, term=None):
+    def push_annual(sku, label, desc, unit, qty, run_years, term=None):
         if qty <= 0 or run_years <= 0 or unit <= 0:
             return
         run = min(int(run_years), years)
@@ -788,12 +782,9 @@ def calc_lease_quote(project: dict, lease_items: list[dict], lease_misc: list[di
             term = "Annual" if run >= years else ("Year 1" if run == 1 else f"Years 1-{run}")
         lines.append({"sku": sku, "label": label, "description": desc, "unit_price": unit,
                       "quantity": qty, "term": term, "years": run, "recurring": True,
-                      "year1": amt, "total": amt * run,
-                      "discounted": base_unit is not None and round(base_unit, 2) != round(unit, 2)})
+                      "year1": amt, "total": amt * run})
         for y in range(run):
             annual_by_year[y] += amt
-        if base_unit is not None:
-            savings[0] += (base_unit - unit) * qty * run
 
     # 1) Cells — subscription (annual, graduated, incl. maintenance) or purchase (one-time flat).
     if mode == "subscription":
@@ -806,12 +797,12 @@ def calc_lease_quote(project: dict, lease_items: list[dict], lease_misc: list[di
         for model in ("Small", "Medium", "Large"):
             qty = per_model_count.get(model, 0)
             if qty:
-                base_unit = per_model_annual[model] / qty
+                unit = per_model_annual[model] / qty
                 push_annual("cell_subscription",
                             f"RoboCraftsman Cell Subscription — {ROBOT_TYPE_LABELS[model]}",
                             "Cell and Machina software to operate it; includes cell maintenance "
                             "(repairs, spare parts). Excludes shipping.",
-                            base_unit * factor, qty, years, base_unit=base_unit)
+                            unit, qty, years)
     else:
         for model in ("Small", "Medium", "Large"):
             qty = cell_models.count(model)
@@ -829,17 +820,17 @@ def calc_lease_quote(project: dict, lease_items: list[dict], lease_misc: list[di
     # 3) Cell Maintenance (purchase only — annual, graduated, mandatory).
     if mode == "purchase" and total_cells:
         maint_total = sum(LEASE_MAINT_ANNUAL[_lease_bracket_index(pos)] for pos in range(1, total_cells + 1))
-        base_unit = maint_total / total_cells
+        unit = maint_total / total_cells
         push_annual("cell_maintenance", "Cell Maintenance",
                     "Calibrations, repairs as needed and spare parts.",
-                    base_unit * factor, total_cells, years, base_unit=base_unit)
+                    unit, total_cells, years)
 
     # 4) Laser Welding (annual, per system).
     laser_qty = sum(int(it["quantity"]) for it in lasers)
     if laser_qty:
         push_annual("laser", "Laser Welding Subscription",
                     "Laser welding system and associated software (Model TBD).",
-                    LEASE_LASER_ANNUAL * factor, laser_qty, years, base_unit=LEASE_LASER_ANNUAL)
+                    LEASE_LASER_ANNUAL, laser_qty, years)
 
     # 5) Manufacturing (Weld/Fab/Fit-up) Installation & Training (optional, per unit).
     push_onetime("mfg_install", "Manufacturing Installation & Training",
@@ -890,11 +881,8 @@ def calc_lease_quote(project: dict, lease_items: list[dict], lease_misc: list[di
         "year1_total":         year1_total,
         "lease_years":         years,
         "total_cells":         total_cells,
-        "discount_applied":    discount > 0,
-        "discount_pct":        discount,
         "setup_total":         one_time_total,
         "annual_total":        annual_year1,
-        "annual_savings":      savings[0],
         "support_ok":          support_ok,
         "line_items":          lines,
         "year_schedule":       year_schedule,
@@ -919,7 +907,6 @@ def _pricing_constants_blob() -> dict:
             "maint_annual": LEASE_MAINT_ANNUAL, "brackets": LEASE_BRACKETS,
             "cell_install": LEASE_CELL_INSTALL, "mfg_install": LEASE_MFG_INSTALL,
             "laser_annual": LEASE_LASER_ANNUAL, "support_annual": LEASE_SUPPORT_ANNUAL,
-            "longterm_years": LEASE_LONGTERM_YEARS, "longterm_discount": LEASE_LONGTERM_DISCOUNT,
         },
     }
 

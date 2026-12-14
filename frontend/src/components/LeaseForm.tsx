@@ -236,7 +236,7 @@ export default function LeaseForm({ project, onUpdate }: Props) {
           <label>Commitment Length (years) <span className="required">*</span></label>
           <NumInput min={3} step={1} value={form.lease_years ?? 3}
             onChange={v => set('lease_years', Math.max(3, Math.round(v)))} />
-          <div className="field-hint">Minimum 3 years. Terms of 5+ years get a 5% discount on the recurring (annual) cell price.</div>
+          <div className="field-hint">Minimum 3 years.</div>
         </div>
       </div>
 

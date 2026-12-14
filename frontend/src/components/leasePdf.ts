@@ -48,7 +48,7 @@ export function buildLeaseProposal(quote: QuoteResult): jsPDF {
   autoTable(doc, {
     startY: 88,
     head: [['Item', 'Description', 'Unit Price', 'Qty', 'Term', 'Year 1', `${years}-Year Total`]],
-    body: rows.map(r => [r.item + (r.discounted ? '  (-5%)' : ''), r.description, money(r.unitPrice), String(r.quantity), r.term, money(r.year1), money(r.total)]),
+    body: rows.map(r => [r.item, r.description, money(r.unitPrice), String(r.quantity), r.term, money(r.year1), money(r.total)]),
     foot: [['Total', '', '', '', '', money(quote.year1_total ?? 0), money(quote.total_contract ?? 0)]],
     // One continued table: show the Total once, on the final page only (not repeated per page).
     showFoot: 'lastPage',

@@ -7,7 +7,6 @@ export interface LeaseRow {
   item: string
   description: string
   unitPrice: number
-  discounted: boolean
   quantity: number
   term: string
   year1: number
@@ -20,7 +19,6 @@ export function leaseLineRows(quote: QuoteResult): LeaseRow[] {
     item: l.label,
     description: l.description ?? '',
     unitPrice: l.unit_price,
-    discounted: !!l.discounted,
     quantity: l.quantity,
     term: l.term,
     year1: l.year1,

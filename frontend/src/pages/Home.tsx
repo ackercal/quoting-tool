@@ -1044,7 +1044,7 @@ export default function Home() {
                 <li><strong>Graduated cell pricing.</strong> The per-cell rate steps down as the total cell count crosses brackets (1–5, 6–10, 11–15, 16–20, 21–25, 26+). Each bracket's rate applies only to the cells that fall in it — like tax brackets (e.g. 23 cells = 5 at the 1–5 rate + 5 at 6–10 + …).</li>
                 <li><strong>Installation &amp; Training.</strong> $103,000 one-time per cell (required per site). <strong>Manufacturing</strong> Installation &amp; Training is optional, priced per unit.</li>
                 <li><strong>Dedicated Engineering Support.</strong> Ordered separately as units × years: <strong>RPE</strong> and <strong>ME</strong> at $309,000/unit/yr, and <strong>Manufacturing (weld/fab/fit-up)</strong> at $221,000/unit/yr.</li>
-                <li><strong>Commitment &amp; discount.</strong> Minimum 3-year term. Terms of <strong>5+ years</strong> get a <strong>5% discount</strong> on the recurring (annual) cell price.</li>
+                <li><strong>Commitment.</strong> Minimum 3-year term.</li>
                 <li><strong>Laser welding</strong> is an optional annual subscription per system.</li>
               </ul>
               <div style={{ background: 'var(--orange-soft, #fff3e0)', border: '1px solid var(--orange, #FF9900)', borderRadius: 10, padding: '12px 16px', marginTop: 12, fontSize: 13.5, color: 'var(--gray-800)', lineHeight: 1.7 }}>
