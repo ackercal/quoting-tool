@@ -2,6 +2,7 @@ import { useState, useEffect } from 'react'
 import { api } from '../api/client'
 import type { QuoteResult, PartCostDetail, Part, YearPrice, CategoryBreakdown, PriceHistoryRow, ProjectEdit } from '../types'
 import { downloadPartsPdf, buildPartsProposal } from './quotePdf'
+import { downloadPartsPptx } from './partsPptx'
 import { partDisplayName } from '../utils/manufacturing'
 
 interface Props { projectId: number }
@@ -392,6 +393,12 @@ export default function QuoteView({ projectId }: Props) {
     if (!quote) return
     setExport(true)
     try { downloadPartsPdf(quote) } finally { setExport(false) }
+  }
+
+  async function downloadPPTX() {
+    if (!quote) return
+    setExport(true)
+    try { await downloadPartsPptx(quote) } finally { setExport(false) }
   }
 
   if (loading) return <div className="loading">Calculating quote…</div>
@@ -804,7 +811,10 @@ export default function QuoteView({ projectId }: Props) {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px', borderBottom: '1px solid var(--gray-200)' }}>
               <div style={{ fontWeight: 700, fontSize: 15 }}>{project.name} — Quote</div>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                <button className="btn-ghost" onClick={downloadPDF} disabled={exporting}>
+                <button className="btn-ghost" onClick={downloadPPTX} disabled={exporting} title="Editable PowerPoint (.pptx)">
+                  {exporting ? 'Exporting…' : 'Download PowerPoint'}
+                </button>
+                <button className="btn-primary" onClick={downloadPDF} disabled={exporting}>
                   {exporting ? 'Exporting…' : 'Download PDF'}
                 </button>
                 <button className="btn-ghost" onClick={() => setPreview(false)} style={{ padding: '8px 12px' }}>Close</button>
