@@ -17,12 +17,16 @@ async function req<T>(path: string, init?: RequestInit): Promise<T> {
 
 // Projects
 export const api = {
-  listProjects: () => req<Project[]>('/projects'),
+  listProjects: (archived = false) => req<Project[]>(`/projects${archived ? '?archived=1' : ''}`),
   createProject: (data: Partial<Project>) =>
     req<Project>('/projects', { method: 'POST', body: JSON.stringify(data) }),
   getProject: (id: number) => req<Project>(`/projects/${id}`),
   updateProject: (id: number, data: Partial<Project>) =>
     req<Project>(`/projects/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
+  archiveProject: (id: number) =>
+    req<void>(`/projects/${id}/archive`, { method: 'POST' }),
+  unarchiveProject: (id: number) =>
+    req<void>(`/projects/${id}/unarchive`, { method: 'POST' }),
   deleteProject: (id: number) =>
     req<void>(`/projects/${id}`, { method: 'DELETE' }),
   duplicateProject: (id: number) =>

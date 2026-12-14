@@ -245,7 +245,7 @@ function quoteStatusPill(status: string): React.CSSProperties {
 }
 
 export default function Home() {
-  type Filter = 'all' | 'Open' | 'Closed Won' | 'Not Used'
+  type Filter = 'all' | 'Open' | 'Closed Won' | 'Not Used' | 'Archived'
   const location = useLocation()
   const initialSection = (): Section => {
     const s = new URLSearchParams(location.search).get('section')
@@ -254,6 +254,8 @@ export default function Home() {
   }
   const [section, setSection]   = useState<Section>(initialSection)
   const [projects, setProjects] = useState<Project[]>([])
+  const [archivedProjects, setArchivedProjects] = useState<Project[]>([])
+  const [archivedLoaded, setArchivedLoaded] = useState(false)
   const [constants, setConstants] = useState<Constant[]>([])
   const [laborSets, setLaborSets] = useState<{
     labor_sets: Record<string, Record<string, Record<number, Record<string, number>>>>;
@@ -309,6 +311,13 @@ export default function Home() {
       .finally(() => setLoading(false))
   }, [])
 
+  // Lazy-load the Archive tab the first time it's opened.
+  useEffect(() => {
+    if (filter === 'Archived' && !archivedLoaded) {
+      api.listProjects(true).then(p => { setArchivedProjects(p); setArchivedLoaded(true) }).catch(() => {})
+    }
+  }, [filter, archivedLoaded])
+
   async function handleDuplicate(e: React.MouseEvent, id: number) {
     e.stopPropagation()
     setOpenMenu(null)
@@ -321,13 +330,40 @@ export default function Home() {
     }
   }
 
-  async function handleDelete(e: React.MouseEvent, id: number) {
+  async function handleArchive(e: React.MouseEvent, id: number) {
     e.stopPropagation()
     setOpenMenu(null)
     setDeleting(id)
     try {
-      await api.deleteProject(id)
+      await api.archiveProject(id)
       setProjects(prev => prev.filter(p => p.id !== id))
+      setArchivedLoaded(false)   // refetch the Archive tab next time it opens
+    } finally {
+      setDeleting(null)
+    }
+  }
+
+  async function handleRestore(e: React.MouseEvent, id: number) {
+    e.stopPropagation()
+    setOpenMenu(null)
+    setDeleting(id)
+    try {
+      await api.unarchiveProject(id)
+      setArchivedProjects(prev => prev.filter(p => p.id !== id))
+      api.listProjects().then(setProjects).catch(() => {})
+    } finally {
+      setDeleting(null)
+    }
+  }
+
+  async function handlePermanentDelete(e: React.MouseEvent, id: number) {
+    e.stopPropagation()
+    setOpenMenu(null)
+    if (!window.confirm('Permanently delete this quote? This cannot be undone.')) return
+    setDeleting(id)
+    try {
+      await api.deleteProject(id)
+      setArchivedProjects(prev => prev.filter(p => p.id !== id))
     } finally {
       setDeleting(null)
     }
@@ -566,7 +602,7 @@ export default function Home() {
 
             {/* Status tabs + field filter menu */}
             <div style={{ display: 'flex', gap: 4, marginBottom: 12, alignItems: 'center', flexWrap: 'wrap' }}>
-              {(['all', 'Open', 'Closed Won', 'Not Used'] as Filter[]).map(f => (
+              {(['all', 'Open', 'Closed Won', 'Not Used', 'Archived'] as Filter[]).map(f => (
                 <button
                   key={f}
                   onClick={() => setFilter(f)}
@@ -625,8 +661,10 @@ export default function Home() {
             {!loading && (() => {
               const has = (field: string | null | undefined, q: string) =>
                 !q.trim() || (field || '').toLowerCase().includes(q.trim().toLowerCase())
-              const visible = projects.filter(p =>
-                (filter === 'all' || p.quote_status === filter) &&
+              const archivedView = filter === 'Archived'
+              const source = archivedView ? archivedProjects : projects
+              const visible = source.filter(p =>
+                (archivedView || filter === 'all' || p.quote_status === filter) &&
                 (has(p.name, fName) || has(p.serial, fName)) &&
                 has(p.project_code, fCode) &&
                 has(p.code_customer, fAccount) &&
@@ -634,9 +672,9 @@ export default function Home() {
               )
               if (visible.length === 0) return (
                 <div className="empty-state">
-                  <div className="empty-state-icon">📋</div>
-                  <div className="empty-state-title">{projects.length === 0 ? 'No quotes yet' : `No ${filter} quotes`}</div>
-                  <div>{projects.length === 0 ? 'Create your first quote to get started.' : 'Switch the filter to see other quotes.'}</div>
+                  <div className="empty-state-icon">{archivedView ? '🗄️' : '📋'}</div>
+                  <div className="empty-state-title">{archivedView ? 'No archived quotes' : (projects.length === 0 ? 'No quotes yet' : `No ${filter} quotes`)}</div>
+                  <div>{archivedView ? 'Archived quotes show up here and can be restored.' : (projects.length === 0 ? 'Create your first quote to get started.' : 'Switch the filter to see other quotes.')}</div>
                 </div>
               )
               return (
@@ -667,39 +705,69 @@ export default function Home() {
                                 onClick={e => e.stopPropagation()}
                                 style={{ position: 'absolute', top: '100%', right: 0, marginTop: 4, background: '#fff', border: '1px solid var(--gray-200)', borderRadius: 8, boxShadow: '0 4px 16px rgba(0,0,0,0.10)', zIndex: 100, minWidth: 160, overflow: 'hidden' }}
                               >
-                                {isAdmin && (
+                                {archivedView ? (
                                   <>
                                     <button
-                                      onClick={e => { e.stopPropagation(); setOpenMenu(null); setOwnerEdit(p) }}
+                                      onClick={e => handleRestore(e, p.id)}
+                                      style={{ width: '100%', padding: '10px 14px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', fontSize: 13, color: '#256a3a', display: 'flex', alignItems: 'center', gap: 8 }}
+                                      onMouseEnter={e => (e.currentTarget.style.background = '#e6f4ea')}
+                                      onMouseLeave={e => (e.currentTarget.style.background = 'none')}
+                                    >
+                                      <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><path d="M3 7v6h6"/><path d="M3 13a9 9 0 1 0 3-7.7L3 8"/></svg>
+                                      Restore
+                                    </button>
+                                    {isAdmin && (
+                                      <>
+                                        <div style={{ height: 1, background: 'var(--gray-200)' }} />
+                                        <button
+                                          onClick={e => handlePermanentDelete(e, p.id)}
+                                          style={{ width: '100%', padding: '10px 14px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', fontSize: 13, color: '#c0392b', display: 'flex', alignItems: 'center', gap: 8 }}
+                                          onMouseEnter={e => (e.currentTarget.style.background = '#fff5f5')}
+                                          onMouseLeave={e => (e.currentTarget.style.background = 'none')}
+                                        >
+                                          <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/></svg>
+                                          Delete permanently
+                                        </button>
+                                      </>
+                                    )}
+                                  </>
+                                ) : (
+                                  <>
+                                    {isAdmin && (
+                                      <>
+                                        <button
+                                          onClick={e => { e.stopPropagation(); setOpenMenu(null); setOwnerEdit(p) }}
+                                          style={{ width: '100%', padding: '10px 14px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', fontSize: 13, color: 'var(--gray-600)', display: 'flex', alignItems: 'center', gap: 8 }}
+                                          onMouseEnter={e => (e.currentTarget.style.background = 'var(--gray-100)')}
+                                          onMouseLeave={e => (e.currentTarget.style.background = 'none')}
+                                        >
+                                          <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5"/></svg>
+                                          Owner & access
+                                        </button>
+                                        <div style={{ height: 1, background: 'var(--gray-200)' }} />
+                                      </>
+                                    )}
+                                    <button
+                                      onClick={e => handleDuplicate(e, p.id)}
                                       style={{ width: '100%', padding: '10px 14px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', fontSize: 13, color: 'var(--gray-600)', display: 'flex', alignItems: 'center', gap: 8 }}
                                       onMouseEnter={e => (e.currentTarget.style.background = 'var(--gray-100)')}
                                       onMouseLeave={e => (e.currentTarget.style.background = 'none')}
                                     >
-                                      <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><circle cx="12" cy="8" r="3.2"/><path d="M5 20c0-3.3 3.1-5.5 7-5.5s7 2.2 7 5.5"/></svg>
-                                      Owner & access
+                                      <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
+                                      Duplicate
                                     </button>
                                     <div style={{ height: 1, background: 'var(--gray-200)' }} />
+                                    <button
+                                      onClick={e => handleArchive(e, p.id)}
+                                      style={{ width: '100%', padding: '10px 14px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', fontSize: 13, color: 'var(--gray-600)', display: 'flex', alignItems: 'center', gap: 8 }}
+                                      onMouseEnter={e => (e.currentTarget.style.background = 'var(--gray-100)')}
+                                      onMouseLeave={e => (e.currentTarget.style.background = 'none')}
+                                    >
+                                      <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><rect x="2" y="4" width="20" height="4" rx="1"/><path d="M4 8v11a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V8"/><path d="M9 12h6"/></svg>
+                                      Archive
+                                    </button>
                                   </>
                                 )}
-                                <button
-                                  onClick={e => handleDuplicate(e, p.id)}
-                                  style={{ width: '100%', padding: '10px 14px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', fontSize: 13, color: 'var(--gray-600)', display: 'flex', alignItems: 'center', gap: 8 }}
-                                  onMouseEnter={e => (e.currentTarget.style.background = 'var(--gray-100)')}
-                                  onMouseLeave={e => (e.currentTarget.style.background = 'none')}
-                                >
-                                  <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><rect x="9" y="9" width="13" height="13" rx="2"/><path d="M5 15H4a2 2 0 01-2-2V4a2 2 0 012-2h9a2 2 0 012 2v1"/></svg>
-                                  Duplicate
-                                </button>
-                                <div style={{ height: 1, background: 'var(--gray-200)' }} />
-                                <button
-                                  onClick={e => handleDelete(e, p.id)}
-                                  style={{ width: '100%', padding: '10px 14px', background: 'none', border: 'none', cursor: 'pointer', textAlign: 'left', fontSize: 13, color: '#c0392b', display: 'flex', alignItems: 'center', gap: 8 }}
-                                  onMouseEnter={e => (e.currentTarget.style.background = '#fff5f5')}
-                                  onMouseLeave={e => (e.currentTarget.style.background = 'none')}
-                                >
-                                  <svg width="13" height="13" fill="none" viewBox="0 0 24 24" stroke="currentColor" strokeWidth="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 01-2 2H8a2 2 0 01-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 011-1h4a1 1 0 011 1v2"/></svg>
-                                  Delete
-                                </button>
                               </div>
                             )}
                           </div>

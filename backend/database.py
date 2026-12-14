@@ -66,6 +66,10 @@ def init_db():
         mfg_install_units       INTEGER NOT NULL DEFAULT 0,
         -- Negotiated Cell Installation & Training total (lease only); NULL = list price
         cell_install_price      REAL,
+        -- Archive (soft delete): hidden from the main list, restorable from the Archive tab
+        archived                INTEGER NOT NULL DEFAULT 0,
+        archived_at             TEXT,
+        archived_by             TEXT,
         created_at              TEXT    DEFAULT (datetime('now')),
         updated_at              TEXT    DEFAULT (datetime('now'))
     );
@@ -305,6 +309,10 @@ def init_db():
         "ALTER TABLE parts DROP COLUMN profile_tolerance_mm",
         "ALTER TABLE parts DROP COLUMN stress_relief_time_hrs",
         "ALTER TABLE parts DROP COLUMN sheet_type",
+        # Archive / soft delete (v1.17)
+        "ALTER TABLE projects ADD COLUMN archived INTEGER NOT NULL DEFAULT 0",
+        "ALTER TABLE projects ADD COLUMN archived_at TEXT",
+        "ALTER TABLE projects ADD COLUMN archived_by TEXT",
     ]:
         try:
             c.execute(migration)

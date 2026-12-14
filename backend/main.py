@@ -272,9 +272,12 @@ def row_to_dict(row) -> dict:
 # ── Projects ──────────────────────────────────────────────────────────────────
 
 @app.get("/projects")
-def list_projects(user: dict = Depends(current_user)):
+def list_projects(archived: int = 0, user: dict = Depends(current_user)):
     conn = get_conn()
-    rows = conn.execute("SELECT * FROM projects ORDER BY updated_at DESC").fetchall()
+    rows = conn.execute(
+        "SELECT * FROM projects WHERE COALESCE(archived,0)=? ORDER BY updated_at DESC",
+        (1 if archived else 0,),
+    ).fetchall()
 
     # Map each linked project code -> (customer, project name) it supports.
     code_map = {
@@ -459,8 +462,43 @@ def update_project(pid: int, data: ProjectUpdate, user: dict = Depends(current_u
     return row_to_dict(row)
 
 
+@app.post("/projects/{pid}/archive", status_code=200)
+def archive_project(pid: int, user: dict = Depends(current_user)):
+    conn = get_conn()
+    row = conn.execute("SELECT * FROM projects WHERE id=?", (pid,)).fetchone()
+    if row is None:
+        conn.close(); raise HTTPException(404, "Project not found")
+    if not _can_see(row, user):
+        conn.close(); raise HTTPException(403, "Not allowed")
+    conn.execute(
+        "UPDATE projects SET archived=1, archived_at=datetime('now'), archived_by=?, updated_at=datetime('now') WHERE id=?",
+        (user["email"], pid),
+    )
+    conn.commit(); conn.close()
+    _log_edit(pid, user, "Archived quote")
+    return {"ok": True}
+
+
+@app.post("/projects/{pid}/unarchive", status_code=200)
+def unarchive_project(pid: int, user: dict = Depends(current_user)):
+    conn = get_conn()
+    row = conn.execute("SELECT * FROM projects WHERE id=?", (pid,)).fetchone()
+    if row is None:
+        conn.close(); raise HTTPException(404, "Project not found")
+    if not _can_see(row, user):
+        conn.close(); raise HTTPException(403, "Not allowed")
+    conn.execute(
+        "UPDATE projects SET archived=0, archived_at=NULL, archived_by=NULL, updated_at=datetime('now') WHERE id=?",
+        (pid,),
+    )
+    conn.commit(); conn.close()
+    _log_edit(pid, user, "Restored quote from archive")
+    return {"ok": True}
+
+
+# Permanent delete is admin-only and only reached from the Archive tab.
 @app.delete("/projects/{pid}", status_code=204)
-def delete_project(pid: int):
+def delete_project(pid: int, user: dict = Depends(require_admin)):
     conn = get_conn()
     conn.execute("DELETE FROM projects WHERE id=?", (pid,))
     conn.commit()
