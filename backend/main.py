@@ -899,8 +899,6 @@ def _inputs_fingerprint(p: dict, parts_data: list[dict], lease_items: Optional[l
         misc = lease_misc if lease_misc is not None else _load_lease_misc(p["id"])
         blob = {
             "business_model": "lease",
-            "name": p.get("name"),
-            "project_code": p.get("project_code"),
             "lease_years": int(p.get("lease_years") or 3),
             "lease_mode": p.get("lease_mode") or "subscription",
             "cell_install_price": p.get("cell_install_price"),
@@ -920,14 +918,12 @@ def _inputs_fingerprint(p: dict, parts_data: list[dict], lease_items: Optional[l
         }
         return hashlib.sha256(json.dumps(blob, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
     proj_inputs, part_inputs = _build_quote_inputs(p, parts_data)
+    # Only pricing-affecting inputs belong here. Identity/display fields (quote name,
+    # material_type, billing code, part names) are excluded so renaming or relabelling
+    # a quote does not falsely flag it "out of date".
     blob = {
         "project": dataclasses.asdict(proj_inputs),
-        "name": p.get("name"),
-        "material_type": p.get("material_type"),
-        "parts": [
-            {**dataclasses.asdict(pi), "name": pt.get("name")}
-            for pi, pt in zip(part_inputs, parts_data)
-        ],
+        "parts": [dataclasses.asdict(pi) for pi in part_inputs],
     }
     return hashlib.sha256(json.dumps(blob, sort_keys=True, default=str).encode("utf-8")).hexdigest()[:16]
 
@@ -1776,7 +1772,7 @@ async def seed_project_codes(user: dict = Depends(require_admin)):
 
 
 @app.put("/constants/{key}")
-def update_constant(key: str, data: ConstantUpdate):
+def update_constant(key: str, data: ConstantUpdate, user: dict = Depends(require_admin)):
     conn = get_conn()
     conn.execute("UPDATE constants SET value=? WHERE key=?", (data.value, key))
     conn.commit()

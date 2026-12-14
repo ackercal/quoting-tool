@@ -335,11 +335,17 @@ def init_db():
         "ALTER TABLE project_edits ADD COLUMN field TEXT",
         "ALTER TABLE project_edits ADD COLUMN old_value TEXT",
         "ALTER TABLE project_edits ADD COLUMN new_value TEXT",
+        # Correct a wrong display-only constant on existing databases (v1.17).
+        "UPDATE constants SET value=0.30 WHERE key='robot_improvement_2028' AND value=0.4225",
     ]:
         try:
             c.execute(migration)
-        except Exception:
-            pass
+        except Exception as e:
+            # These are expected no-ops when re-run: ADD COLUMN on an existing column,
+            # or DROP COLUMN on one already gone. Log anything else so real failures show.
+            msg = str(e).lower()
+            if not any(s in msg for s in ("duplicate column", "already exists", "no such column")):
+                print(f"[migration] skipped: {migration[:70]} -> {e}")
 
     # Reformat old-style internal codes (M_Product001) to the tight form (MPROD001).
     # Idempotent: after it runs, no code starts with 'M_' so it is a no-op.
@@ -429,7 +435,7 @@ def _seed_constants(c):
         # Robot improvement multipliers (applied to user's current robot time estimate)
         ("robot_improvement_2026", 1.0,    "Robot time improvement factor 2026", "misc"),
         ("robot_improvement_2027", 0.65,   "Robot time improvement factor 2027", "misc"),
-        ("robot_improvement_2028", 0.4225, "Robot time improvement factor 2028", "misc"),
+        ("robot_improvement_2028", 0.30,   "Robot time improvement factor 2028 (forming)", "misc"),
         # Pre-IF Forming labor hours
         ("pre_if_RPE_2026",  2.0, "Pre-IF Forming RPE hrs 2026",  "labor_ops"),
         ("pre_if_ME_2026",   1.0, "Pre-IF Forming ME hrs 2026",   "labor_ops"),
