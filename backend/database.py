@@ -177,6 +177,18 @@ def init_db():
     );
     CREATE INDEX IF NOT EXISTS idx_edits_project ON project_edits(project_id);
 
+    -- Restorable input versions (Google-Docs-style): the full project+parts input
+    -- state captured before edits (throttled) and on each "Update quote".
+    CREATE TABLE IF NOT EXISTS project_versions (
+        id          INTEGER PRIMARY KEY AUTOINCREMENT,
+        project_id  INTEGER NOT NULL REFERENCES projects(id) ON DELETE CASCADE,
+        created_at  TEXT    DEFAULT (datetime('now')),
+        created_by  TEXT,
+        label       TEXT,
+        inputs      TEXT    NOT NULL
+    );
+    CREATE INDEX IF NOT EXISTS idx_versions_project ON project_versions(project_id);
+
     -- People who have accessed the app (identity comes from Entra sign-in).
     CREATE TABLE IF NOT EXISTS users (
         email                TEXT PRIMARY KEY,

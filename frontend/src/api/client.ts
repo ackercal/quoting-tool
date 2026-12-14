@@ -1,4 +1,4 @@
-import type { Project, Part, LeaseItem, LeaseMisc, QuoteResult, Constant, Me, AppUser, Snapshot, PriceHistoryRow, ProjectEdit } from '../types';
+import type { Project, Part, LeaseItem, LeaseMisc, QuoteResult, Constant, Me, AppUser, Snapshot, PriceHistoryRow, ProjectEdit, ProjectVersion } from '../types';
 
 const BASE = '/api';
 
@@ -64,6 +64,9 @@ export const api = {
   getSnapshot: (snapshotId: number) => req<QuoteResult>(`/snapshots/${snapshotId}`),
   getPriceHistory: (projectId: number) => req<PriceHistoryRow[]>(`/projects/${projectId}/price-history`),
   listEdits: (projectId: number) => req<ProjectEdit[]>(`/projects/${projectId}/edits`),
+  listVersions: (projectId: number) => req<ProjectVersion[]>(`/projects/${projectId}/versions`),
+  restoreVersion: (projectId: number, versionId: number) =>
+    req<void>(`/projects/${projectId}/versions/${versionId}/restore`, { method: 'POST' }),
 
   // Constants
   listConstants: () => req<Constant[]>('/constants'),

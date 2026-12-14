@@ -405,6 +405,8 @@ def get_project(pid: int, user: dict = Depends(current_user)):
 def update_project(pid: int, data: ProjectUpdate, user: dict = Depends(current_user)):
     conn = get_conn()
     existing = conn.execute("SELECT * FROM projects WHERE id=?", (pid,)).fetchone()
+    if existing is not None:
+        _capture_version(conn, pid, user, "Edit")
     if not existing:
         conn.close()
         raise HTTPException(404, "Project not found")
@@ -577,6 +579,7 @@ def create_part(pid: int, data: PartCreate, user: dict = Depends(current_user)):
     project = conn.execute("SELECT id FROM projects WHERE id=?", (pid,)).fetchone()
     if not project:
         raise HTTPException(404, "Project not found")
+    _capture_version(conn, pid, user, "Edit")
     c = conn.execute(
         """INSERT INTO parts
            (project_id,name,quantity_per_assembly,
@@ -611,6 +614,8 @@ def create_part(pid: int, data: PartCreate, user: dict = Depends(current_user)):
 def update_part(part_id: int, data: PartUpdate, user: dict = Depends(current_user)):
     conn = get_conn()
     old_part = conn.execute("SELECT * FROM parts WHERE id=?", (part_id,)).fetchone()
+    if old_part is not None:
+        _capture_version(conn, old_part["project_id"], user, "Edit")
     conn.execute(
         """UPDATE parts SET
            name=?,quantity_per_assembly=?,
@@ -658,6 +663,7 @@ def delete_part(part_id: int, user: dict = Depends(current_user)):
     row = conn.execute("SELECT project_id FROM parts WHERE id=?", (part_id,)).fetchone()
     pid = row["project_id"] if row else None
     if row:
+        _capture_version(conn, pid, user, "Edit")
         conn.execute("DELETE FROM parts WHERE id=?", (part_id,))
         conn.execute("UPDATE projects SET updated_at=datetime('now') WHERE id=?", (pid,))
     conn.commit()
@@ -673,6 +679,7 @@ def create_lease_item(pid: int, data: LeaseItemCreate, user: dict = Depends(curr
     if not conn.execute("SELECT 1 FROM projects WHERE id=?", (pid,)).fetchone():
         conn.close()
         raise HTTPException(404, "Project not found")
+    _capture_version(conn, pid, user, "Edit")
     kind = data.kind if data.kind in ("robot", "laser") else "robot"
     robot_type = data.robot_type if kind == "robot" else None
     if kind == "robot" and robot_type not in ("Small", "Medium", "Large"):
@@ -703,6 +710,7 @@ def update_lease_item(item_id: int, data: LeaseItemUpdate, user: dict = Depends(
     if kind == "robot" and robot_type not in ("Small", "Medium", "Large"):
         robot_type = existing["robot_type"] if existing["robot_type"] in ("Small", "Medium", "Large") else "Small"
     pid = existing["project_id"]
+    _capture_version(conn, pid, user, "Edit")
     conn.execute(
         "UPDATE lease_items SET kind=?,robot_type=?,quantity=? WHERE id=?",
         (kind, robot_type, max(int(data.quantity), 0), item_id),
@@ -721,6 +729,7 @@ def delete_lease_item(item_id: int, user: dict = Depends(current_user)):
     row = conn.execute("SELECT project_id FROM lease_items WHERE id=?", (item_id,)).fetchone()
     pid = row["project_id"] if row else None
     if row:
+        _capture_version(conn, pid, user, "Edit")
         conn.execute("DELETE FROM lease_items WHERE id=?", (item_id,))
         conn.execute("UPDATE projects SET updated_at=datetime('now') WHERE id=?", (pid,))
     conn.commit()
@@ -736,6 +745,7 @@ def create_lease_misc(pid: int, data: LeaseMiscCreate, user: dict = Depends(curr
     if not conn.execute("SELECT 1 FROM projects WHERE id=?", (pid,)).fetchone():
         conn.close()
         raise HTTPException(404, "Project not found")
+    _capture_version(conn, pid, user, "Edit")
     nxt = conn.execute("SELECT COALESCE(MAX(sort_order),-1)+1 FROM lease_misc WHERE project_id=?", (pid,)).fetchone()[0]
     c = conn.execute(
         "INSERT INTO lease_misc (project_id,name,setup_price,annual_price,sort_order) VALUES (?,?,?,?,?)",
@@ -758,6 +768,7 @@ def update_lease_misc(mid: int, data: LeaseMiscUpdate, user: dict = Depends(curr
         conn.close()
         raise HTTPException(404, "Misc item not found")
     pid = existing["project_id"]
+    _capture_version(conn, pid, user, "Edit")
     conn.execute(
         "UPDATE lease_misc SET name=?,setup_price=?,annual_price=? WHERE id=?",
         ((data.name or "").strip(), max(float(data.setup_price), 0), max(float(data.annual_price), 0), mid),
@@ -776,6 +787,7 @@ def delete_lease_misc(mid: int, user: dict = Depends(current_user)):
     row = conn.execute("SELECT project_id FROM lease_misc WHERE id=?", (mid,)).fetchone()
     pid = row["project_id"] if row else None
     if row:
+        _capture_version(conn, pid, user, "Edit")
         conn.execute("DELETE FROM lease_misc WHERE id=?", (mid,))
         conn.execute("UPDATE projects SET updated_at=datetime('now') WHERE id=?", (pid,))
     conn.commit()
@@ -1072,6 +1084,64 @@ def _log_field_edits(pid: int, user: dict, scope: Optional[str], changes) -> Non
         print(f"[log_field_edits] project {pid} failed: {e}")
 
 
+# ── Restorable input versions (Google-Docs-style rollback) ────────────────────
+# The project / part / lease columns whose values make up a quote's inputs.
+_PROJECT_INPUT_COLS = [
+    "name", "quantity_of_assemblies", "material_type", "internal_margin", "year_of_execution",
+    "assembly_pp_internal", "assembly_pp_external", "assembly_first_part_setup", "setup_splitting_hrs",
+    "shipping_cost", "osp_margin", "labor_constants", "internal_notes", "quote_status", "project_code",
+    "machina_branch", "business_model", "lease_years", "lease_mode",
+    "support_me_units", "support_me_years", "support_rpe_units", "support_rpe_years",
+    "support_mfg_units", "support_mfg_years", "mfg_install_units", "cell_install_price",
+]
+_PART_COLS = [
+    "name", "quantity_per_assembly", "forming_time_hrs", "scanning_time_hrs", "cutting_time_hrs",
+    "est_pre_if_procedures", "est_if_procedures", "parts_per_sheet", "cost_per_sheet", "ht_cost_per_part",
+    "unistrut", "robot_strength", "pp_internal", "pp_external", "first_part_additional_setup",
+    "setup_skirt_path_plan_sim_hrs", "shipping_cost_per_part", "manufacturing_method",
+    "other_mfg_internal", "other_mfg_cost", "other_mfg_cost_dup", "custom_robot_cost_per_hr",
+    "internal_notes", "sort_order",
+]
+_LEASE_ITEM_COLS = ["kind", "robot_type", "quantity", "sort_order"]
+_LEASE_MISC_COLS = ["name", "setup_price", "annual_price", "sort_order"]
+
+
+def _insert_from(conn, table: str, cols: list, data: dict, extra: Optional[dict] = None):
+    allc = (list(extra.keys()) if extra else []) + cols
+    vals = (list(extra.values()) if extra else []) + [data.get(c) for c in cols]
+    conn.execute(f"INSERT INTO {table} ({','.join(allc)}) VALUES ({','.join('?' for _ in allc)})", vals)
+
+
+def _capture_version(conn, pid: int, user: dict, label: str, min_gap_seconds: int = 180) -> None:
+    """Snapshot the current project+parts+lease input state as a restorable version.
+    Throttled: skips if the newest version is younger than min_gap_seconds, unless the
+    label begins with '!' (forced). Uses the caller's connection (same transaction)."""
+    try:
+        force = label.startswith("!")
+        lbl = label[1:] if force else label
+        if not force:
+            last = conn.execute(
+                "SELECT created_at FROM project_versions WHERE project_id=? ORDER BY id DESC LIMIT 1", (pid,)
+            ).fetchone()
+            if last is not None:
+                age = conn.execute(
+                    "SELECT (strftime('%s','now') - strftime('%s', ?)) AS a", (last["created_at"],)
+                ).fetchone()
+                if age is not None and age["a"] is not None and age["a"] < min_gap_seconds:
+                    return
+        p, parts = _load_project_and_parts(conn, pid)
+        if not p:
+            return
+        li = [dict(r) for r in conn.execute("SELECT * FROM lease_items WHERE project_id=?", (pid,)).fetchall()]
+        lm = [dict(r) for r in conn.execute("SELECT * FROM lease_misc WHERE project_id=?", (pid,)).fetchall()]
+        conn.execute(
+            "INSERT INTO project_versions (project_id, created_by, label, inputs) VALUES (?,?,?,?)",
+            (pid, user.get("email"), lbl, json.dumps({"project": p, "parts": parts, "lease_items": li, "lease_misc": lm})),
+        )
+    except Exception as e:
+        print(f"[capture_version] project {pid} failed: {e}")
+
+
 def _apply_pricing(rates: dict, labor_era: str):
     """Temporarily patch the calc module's pricing constants (rates + labor/part tables) to a
     historical set. Returns a restore() callable. Robot-improvement / trial / project-hours and
@@ -1144,6 +1214,62 @@ def list_edits(pid: int, user: dict = Depends(current_user)):
     ).fetchall()
     conn.close()
     return [dict(r) for r in rows]
+
+
+@app.get("/projects/{pid}/versions")
+def list_versions(pid: int, user: dict = Depends(current_user)):
+    """Restorable input versions for a quote (newest first)."""
+    conn = get_conn()
+    p, _ = _load_project_and_parts(conn, pid)
+    if not p:
+        conn.close(); raise HTTPException(404, "Project not found")
+    if not _can_see(p, user):
+        conn.close(); raise HTTPException(403, "You don't have access to this project")
+    rows = conn.execute(
+        "SELECT id, created_at, created_by, label FROM project_versions WHERE project_id=? ORDER BY id DESC LIMIT 100",
+        (pid,),
+    ).fetchall()
+    conn.close()
+    return [dict(r) for r in rows]
+
+
+@app.post("/projects/{pid}/versions/{vid}/restore")
+def restore_version(pid: int, vid: int, user: dict = Depends(current_user)):
+    """Roll the quote's inputs (project + parts + lease items/misc) back to a saved
+    version. The current state is captured first so the restore itself is undoable."""
+    conn = get_conn()
+    p, _ = _load_project_and_parts(conn, pid)
+    if not p:
+        conn.close(); raise HTTPException(404, "Project not found")
+    if not _can_see(p, user):
+        conn.close(); raise HTTPException(403, "You don't have access to this project")
+    v = conn.execute("SELECT * FROM project_versions WHERE id=? AND project_id=?", (vid, pid)).fetchone()
+    if not v:
+        conn.close(); raise HTTPException(404, "Version not found")
+    data = json.loads(v["inputs"])
+    proj = data.get("project") or {}
+    parts = data.get("parts") or []
+    litems = data.get("lease_items") or []
+    lmisc = data.get("lease_misc") or []
+    _capture_version(conn, pid, user, "!Before restore")
+    sets = ", ".join(f"{c}=?" for c in _PROJECT_INPUT_COLS)
+    conn.execute(
+        f"UPDATE projects SET {sets}, updated_at=datetime('now') WHERE id=?",
+        [proj.get(c) for c in _PROJECT_INPUT_COLS] + [pid],
+    )
+    conn.execute("DELETE FROM parts WHERE project_id=?", (pid,))
+    for pt in parts:
+        _insert_from(conn, "parts", _PART_COLS, pt, extra={"project_id": pid})
+    conn.execute("DELETE FROM lease_items WHERE project_id=?", (pid,))
+    for it in litems:
+        _insert_from(conn, "lease_items", _LEASE_ITEM_COLS, it, extra={"project_id": pid})
+    conn.execute("DELETE FROM lease_misc WHERE project_id=?", (pid,))
+    for m in lmisc:
+        _insert_from(conn, "lease_misc", _LEASE_MISC_COLS, m, extra={"project_id": pid})
+    conn.commit()
+    conn.close()
+    _log_edit(pid, user, f"Restored inputs to the version from {v['created_at']} UTC")
+    return {"ok": True}
 
 
 def backfill_reconstructed_baselines() -> None:
@@ -1283,6 +1409,7 @@ def refresh_quote(pid: int, user: dict = Depends(current_user)):
     sid = _create_snapshot(conn, pid, result, {"project": p, "parts": parts_data},
                            label="Refreshed to current pricing", make_active=True,
                            created_by=user["email"])
+    _capture_version(conn, pid, user, "!Updated quote")
     conn.commit()
     conn.close()
     _log_edit(pid, user, "Updated quote (adopted current pricing)")

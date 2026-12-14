@@ -207,6 +207,13 @@ export interface PriceHistoryRow {
   is_current: boolean;
 }
 
+export interface ProjectVersion {
+  id: number;
+  created_at: string;
+  created_by: string | null;
+  label: string | null;
+}
+
 export interface ProjectEdit {
   id: number;
   project_id: number;

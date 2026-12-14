@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react'
 import { api } from '../api/client'
-import type { QuoteResult, PartCostDetail, Part, YearPrice, CategoryBreakdown, PriceHistoryRow, ProjectEdit } from '../types'
+import type { QuoteResult, PartCostDetail, Part, YearPrice, CategoryBreakdown, PriceHistoryRow, ProjectEdit, ProjectVersion } from '../types'
 import { downloadPartsPdf, buildPartsProposal } from './quotePdf'
 import { downloadPartsPptx } from './partsPptx'
 import { partDisplayName } from '../utils/manufacturing'
@@ -351,6 +351,8 @@ export default function QuoteView({ projectId }: Props) {
   const [scheduleOpen, setScheduleOpen] = useState(false)
   const [priceHistory, setPriceHistory] = useState<PriceHistoryRow[] | null>(null)
   const [edits, setEdits]               = useState<ProjectEdit[] | null>(null)
+  const [versions, setVersions]         = useState<ProjectVersion[] | null>(null)
+  const [restoringV, setRestoringV]     = useState<number | null>(null)
   const [refreshing, setRefreshing]     = useState(false)
   const [reloadKey, setReloadKey]       = useState(0)
 
@@ -363,7 +365,19 @@ export default function QuoteView({ projectId }: Props) {
       .finally(() => setLoad(false))
     api.getPriceHistory(projectId).then(setPriceHistory).catch(() => setPriceHistory([]))
     api.listEdits(projectId).then(setEdits).catch(() => setEdits([]))
+    api.listVersions(projectId).then(setVersions).catch(() => setVersions([]))
   }, [projectId, reloadKey])
+
+  async function handleRestoreVersion(vid: number) {
+    if (!window.confirm('Restore this quote\'s inputs to this version? Your current inputs are saved as a version first, so you can undo this.')) return
+    setRestoringV(vid)
+    try {
+      await api.restoreVersion(projectId, vid)
+      setReloadKey(k => k + 1)
+    } finally {
+      setRestoringV(null)
+    }
+  }
 
   function reloadActive() { setReloadKey(k => k + 1) }
 
@@ -799,6 +813,40 @@ export default function QuoteView({ projectId }: Props) {
                         <span style={{ color: '#256a3a' }}>{e.new_value}</span>
                       </span>
                     ) : (e.summary || '—')}
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {/* ── Version History (restore inputs to a previous state) ── */}
+      <div className="quote-section" style={{ marginTop: 24 }}>
+        <div className="quote-section-header">
+          <span className="quote-section-title">Version History</span>
+        </div>
+        <div style={{ fontSize: 12, color: 'var(--gray-500)', padding: '12px 16px 14px', lineHeight: 1.6 }}>
+          Restore this quote's inputs to an earlier state. A version is saved automatically before edits and each time you update the quote; restoring saves your current inputs first, so it can be undone.
+        </div>
+        {versions === null ? (
+          <div style={{ fontSize: 13, color: 'var(--gray-500)', padding: '6px 16px' }}>Loading…</div>
+        ) : versions.length === 0 ? (
+          <div style={{ fontSize: 13, color: 'var(--gray-500)', padding: '6px 16px' }}>No saved versions yet. One is captured the next time you edit or update this quote.</div>
+        ) : (
+          <table className="quote-table">
+            <thead><tr><th>When</th><th>Who</th><th>Snapshot</th><th></th></tr></thead>
+            <tbody>
+              {versions.map(v => (
+                <tr key={v.id}>
+                  <td style={{ whiteSpace: 'nowrap' }}>{fmtWhen(v.created_at)}</td>
+                  <td>{v.created_by || '—'}</td>
+                  <td style={{ color: 'var(--gray-600)' }}>{v.label || 'Edit'}</td>
+                  <td style={{ textAlign: 'right' }}>
+                    <button className="btn-ghost" style={{ padding: '4px 10px', fontSize: 12 }} disabled={restoringV !== null}
+                      onClick={() => handleRestoreVersion(v.id)}>
+                      {restoringV === v.id ? 'Restoring…' : 'Restore'}
+                    </button>
                   </td>
                 </tr>
               ))}
