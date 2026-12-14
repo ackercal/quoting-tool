@@ -85,7 +85,7 @@ export default function LeaseQuoteView({ projectId }: Props) {
     const needs: string[] = []
     if (missingMeta) needs.push('Machina Vertical & Billing Code')
     if (missingSupport) needs.push('at least 1 unit of ME or RPE support (Year 1)')
-    return needs.length ? `Required to download: ${needs.join('; ')}` : ''
+    return needs.length ? `Required to view: ${needs.join('; ')}` : ''
   })()
 
   const card = (label: string, value: string, sub?: string) => (
@@ -103,7 +103,7 @@ export default function LeaseQuoteView({ projectId }: Props) {
         <div style={{ textAlign: 'right' }}>
           <button className="btn-primary" onClick={() => setPreview(true)} disabled={!hasItems || blocked}
             title={blockMsg || undefined}
-            style={blocked ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}>Download Quote</button>
+            style={blocked ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}>View Quote</button>
           {blocked && hasItems && <div style={{ fontSize: 11.5, color: '#c0392b', marginTop: 4 }}>{blockMsg}</div>}
         </div>
       </div>
@@ -205,7 +205,7 @@ export default function LeaseQuoteView({ projectId }: Props) {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px', borderBottom: '1px solid var(--gray-200)' }}>
               <div style={{ fontWeight: 700, fontSize: 15 }}>{quote.project.name} — Edge Factory Quote</div>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                <button className="btn-ghost" onClick={downloadPPTX} disabled={exporting} title="Editable PowerPoint (.pptx)">
+                <button className="btn-primary" onClick={downloadPPTX} disabled={exporting} title="Editable PowerPoint (.pptx)">
                   {exporting ? 'Exporting…' : 'Download PowerPoint'}
                 </button>
                 <button className="btn-primary" onClick={downloadPDF} disabled={exporting}>

@@ -417,8 +417,8 @@ export default function QuoteView({ projectId }: Props) {
         <div style={{ textAlign: 'right' }}>
           <button className="btn-primary" onClick={() => setPreview(true)} disabled={missingMeta}
             title={missingMeta ? 'Set the Machina Vertical and Billing Code first' : undefined}
-            style={missingMeta ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}>Download Quote</button>
-          {missingMeta && <div style={{ fontSize: 11.5, color: '#c0392b', marginTop: 4 }}>Set Machina Vertical &amp; Billing Code to download</div>}
+            style={missingMeta ? { opacity: 0.5, cursor: 'not-allowed' } : undefined}>View Quote</button>
+          {missingMeta && <div style={{ fontSize: 11.5, color: '#c0392b', marginTop: 4 }}>Set Machina Vertical &amp; Billing Code to view</div>}
         </div>
       </div>
       <div style={{ borderBottom: '1px solid var(--gray-200)', marginBottom: 20 }} />
@@ -811,7 +811,7 @@ export default function QuoteView({ projectId }: Props) {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px', borderBottom: '1px solid var(--gray-200)' }}>
               <div style={{ fontWeight: 700, fontSize: 15 }}>{project.name} — Quote</div>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                <button className="btn-ghost" onClick={downloadPPTX} disabled={exporting} title="Editable PowerPoint (.pptx)">
+                <button className="btn-primary" onClick={downloadPPTX} disabled={exporting} title="Editable PowerPoint (.pptx)">
                   {exporting ? 'Exporting…' : 'Download PowerPoint'}
                 </button>
                 <button className="btn-primary" onClick={downloadPDF} disabled={exporting}>
