@@ -141,7 +141,7 @@ export function buildPartsPptx(quote: QuoteResult): pptxgen {
     catAxisLabelFontFace: 'Arial', valAxisLabelFontFace: 'Arial', catAxisLabelFontSize: 8, valAxisLabelFontSize: 8,
     valAxisLabelFormatCode: '$#,##0', valGridLine: { color: 'E5E5E5', size: 0.5 }, catGridLine: { style: 'none' },
   })
-  s4.addText('Later execution years reflect projected robot-improvement and trial-reduction gains. Excludes shipping unless itemized.',
+  s4.addText('Later years reflect faster robot forming and fewer trial iterations needed to qualify a part. Shipping excluded unless itemized.',
     { x: MX, y: chY + chH + 0.15, w: W - MX * 2, h: 0.3, fontSize: 8, italic: true, color: '828282', fontFace: 'Arial', isTextBox: true })
   footer(s4, pg())
 

@@ -1021,7 +1021,7 @@ export default function Home() {
             <div style={{ marginBottom: 36 }}>
               <div className="section-heading" style={{ marginTop: 0, marginBottom: 6, fontSize: 16 }}>Improvement Over Time</div>
               <p style={{ fontSize: 14, color: 'var(--gray-600)', lineHeight: 1.75 }}>
-                To capture our expected product improvements in pricing, we have estimates for how much labor per person will decrease year-over-year and how much faster the robots will form. These factors are applied automatically when you select a future year of execution. The underlying values are visible in the <strong>Dev Tools</strong> tab. Labor reductions come from better tooling that removes manual steps or speeds up each person's process.
+                To capture our expected product improvements in pricing, we have estimates for how much labor per person will decrease year-over-year and how much faster the robots will form. These factors are applied automatically when you select a future year of execution. The underlying values are visible in the <strong>Process Constants</strong> tab. Labor reductions come from better tooling that removes manual steps or speeds up each person's process.
               </p>
             </div>
 
@@ -1196,7 +1196,7 @@ export default function Home() {
               <div style={{ display: 'flex', gap: 10, marginTop: 4 }}>
                 {([
                   ['parts', 'Selling parts', 'Quote formed parts & assemblies'],
-                  ['lease', 'Edge Factory', 'Lease RoboCraftsman cells & laser welding'],
+                  ['lease', 'Edge Factory', 'Lease or buy RoboCraftsman cells & support'],
                 ] as const).map(([val, title, sub]) => (
                   <div key={val} onClick={() => setNewModel(val)}
                     style={{

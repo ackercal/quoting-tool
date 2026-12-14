@@ -217,7 +217,7 @@ export default function PartForm({ part, year, onUpdate, onDelete, onDuplicate }
           <div className="field-hint">Recommended: 5</div>
         </div>
         <div className="field">
-          <label>Est. Tolerancing Runs (IF) <span className="required">*</span></label>
+          <label>Est. IF Trials <span className="required">*</span></label>
           <NumInput min={0} value={form.est_if_procedures}
             onChange={v => set('est_if_procedures', Math.round(v))} />
           <div className="field-hint">Recommended: 5</div>

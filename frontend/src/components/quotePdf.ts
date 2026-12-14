@@ -161,7 +161,7 @@ export function buildPartsProposal(quote: QuoteResult): jsPDF {
   drawPartChart(doc, M + half + 32, chartY + 8, half - 16, chartH - 16,
     parts.map((pt, i) => ({ name: partDisplayName(pt.name, pt.manufacturing_method), first: part_details[i] ? partFirst(part_details[i]) : 0, dup: part_details[i] ? partDup(part_details[i]) : 0 })))
   doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(130, 130, 130)
-  doc.text('Later execution years reflect projected robot-improvement and trial-reduction gains. Excludes shipping unless itemized.', M, H - 44)
+  doc.text('Later years reflect faster robot forming and fewer trial iterations needed to qualify a part. Shipping excluded unless itemized.', M, H - 44)
   footer(doc, W, H, '03')
   return doc
 }

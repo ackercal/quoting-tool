@@ -48,8 +48,8 @@ export const RELEASES: Release[] = [
   {
     version: '1.15.0',
     date: '2026-12-11',
-    title: 'Serial numbers, Machina branch & easier quote viewing',
-    summary: 'Every quote now has a trackable serial, a Machina branch field, and an in-app quote preview.',
+    title: 'Serial numbers, Machina Vertical & easier quote viewing',
+    summary: 'Every quote now has a trackable serial, a Machina Vertical field, and an in-app quote preview.',
     changes: [
       { type: 'added', text: 'Every quote now has a unique serial number (e.g. M-0007), shown on the home cards, the quote detail page, and the downloadable quote. Existing quotes were backfilled in order.' },
       { type: 'added', text: 'New “Machina Vertical” question on every quote (Labs / Bellator / Rebellis), shown just before the Billing Code on both parts and Edge Factory quotes, and printed on the quote.' },

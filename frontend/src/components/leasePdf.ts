@@ -75,7 +75,7 @@ export function buildLeaseProposal(quote: QuoteResult): jsPDF {
   if (endY + 24 <= H - 38) {   // only when the table leaves room above the footer
     doc.setFont('helvetica', 'italic'); doc.setFontSize(8); doc.setTextColor(130, 130, 130)
     doc.text(doc.splitTextToSize(
-      `${quote.total_cells ?? 0} RoboCraftsman cell(s) ${purchase ? 'purchased' : 'subscribed'}, ${years}-year commitment${purchase ? '; Cell Maintenance mandatory for 3 years' : ''}. Engineering support priced per unit per year. Excludes shipping.`,
+      `${quote.total_cells ?? 0} RoboCraftsman cell(s) ${purchase ? 'purchased' : 'subscribed'}, ${years}-year commitment${purchase ? '; Cell Maintenance mandatory for the maintenance term (3-year minimum)' : ''}. Engineering support priced per unit per year. Excludes shipping.`,
       W - M * 2), M, endY + 16)
   }
 
@@ -132,7 +132,7 @@ export function buildLeaseProposal(quote: QuoteResult): jsPDF {
   doc.addPage(); fillPage(doc, W, H)
   pageTitle(doc, W, 'Dedicated Engineering Support')
   paras('Machina offers Dedicated Engineering Support in three domains:', M, 96, W - M * 2, 10, 12, WHITE)
-  const domains = ['Manufacturing Engineering', 'Robotic Process Engineering', 'Manufacturing (welding, fabrication & fit-up)']
+  const domains = ['Manufacturing Engineering', 'Robotic Process Engineering', 'Manufacturing (Welding, Fabrication & Fit-up)']
   domains.forEach((d, i) => {
     const cx = M + i * (colW + 12)
     doc.setFillColor(...CARD); doc.roundedRect(cx, 112, colW, 54, 8, 8, 'F')
@@ -159,13 +159,13 @@ export function buildLeaseProposal(quote: QuoteResult): jsPDF {
   doc.addPage(); fillPage(doc, W, H)
   pageTitle(doc, W, 'Key Terms & Conditions')
   const tc: [string, string][] = purchase ? [
-    ['Commitment Period', 'Cell Purchase — N/A.\nCell Maintenance — mandatory for 3 years.\nTraining & Installation — N/A, one time only.\nDedicated Engineering Support — 1-year minimum commitment for one cell-related service (RPE or ME); manufacturing services optional.'],
+    ['Commitment Period', 'Cell Purchase — N/A.\nCell Maintenance — mandatory for the maintenance term (3-year minimum).\nTraining & Installation — N/A, one time only.\nDedicated Engineering Support — 1-year minimum commitment for one cell-related service (RPE or ME); manufacturing services optional.'],
     ['Customer Termination Rights', 'Customer may terminate at any time by paying the remaining amounts due for the commitment period.'],
-    ['Payment Terms (NET+30)', 'Cell Purchase — 50% upon execution of the Order Form; 40% upon completion of Factory Acceptance Testing (FAT) and notice of readiness to ship; 10% upon the earlier of (i) completion of Site Acceptance Testing (SAT) or (ii) 30 days after delivery.\nTraining & Installation — upon completion of Onboarding Training and SAT at customer site.\nDedicated Engineering Support — fees for each subsequent Service Year are payable in advance at the start of that Service Year.'],
+    ['Payment Terms (Net 30)', 'Cell Purchase — 50% upon execution of the Order Form; 40% upon completion of Factory Acceptance Testing (FAT) and notice of readiness to ship; 10% upon the earlier of (i) completion of Site Acceptance Testing (SAT) or (ii) 30 days after delivery.\nTraining & Installation — upon completion of Onboarding Training and SAT at customer site.\nDedicated Engineering Support — fees for each subsequent Service Year are payable in advance at the start of that Service Year.'],
   ] : [
     ['Commitment Period', 'Cell Subscription — 3-year minimum commitment.\nTraining & Installation — N/A, one time only.\nDedicated Engineering Support — 1-year minimum commitment for one cell-related support service (RPE or ME); manufacturing support optional.'],
     ['Customer Termination Rights', 'Customer may terminate at any time by paying the remaining amounts due for the commitment period, plus any costs associated with the return of the cell(s).'],
-    ['Payment Terms (NET+30)', 'Cell Subscription — 20% upon execution of the Order Form; remaining fees for each subsequent Subscription Year are payable in advance at the start of that Subscription Year.\nTraining & Installation — upon completion of Onboarding Training and SAT at customer site.\nDedicated Engineering Support — fees for each subsequent Service Year are payable in advance at the start of that Service Year.'],
+    ['Payment Terms (Net 30)', 'Cell Subscription — 20% upon execution of the Order Form; remaining fees for each subsequent Subscription Year are payable in advance at the start of that Subscription Year.\nTraining & Installation — upon completion of Onboarding Training and SAT at customer site.\nDedicated Engineering Support — fees for each subsequent Service Year are payable in advance at the start of that Service Year.'],
   ]
   autoTable(doc, {
     startY: 88,

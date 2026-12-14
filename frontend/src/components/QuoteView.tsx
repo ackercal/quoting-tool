@@ -232,8 +232,8 @@ function BreakdownTable({ label, detail, isFirst }: { label: string; detail: Par
 
   const rows: [string, number][] = isFirst
     ? [
-        ['Pre-IF Procedure (Pre-IF Form + Scan)', (bd as ReturnType<typeof Object.assign>).pre_if_trials],
-        ['IF Procedure (IF Form + Scan)',          (bd as ReturnType<typeof Object.assign>).if_trials],
+        ['Pre-IF Trials (Form + Scan)', (bd as ReturnType<typeof Object.assign>).pre_if_trials],
+        ['IF Trials (Form + Scan)',     (bd as ReturnType<typeof Object.assign>).if_trials],
         ['RPE Setup (skirt/path/sim)',             (bd as ReturnType<typeof Object.assign>).rpe_setup],
         ['Purchaser Setup',                        (bd as ReturnType<typeof Object.assign>).purchaser_setup],
         ['PM Setup',                               (bd as ReturnType<typeof Object.assign>).pm_setup],
@@ -460,7 +460,7 @@ export default function QuoteView({ projectId }: Props) {
       <div style={{ display: 'flex', gap: 32, marginBottom: 24, flexWrap: 'wrap' }}>
         {[
           ['Year of Execution',   project.year_of_execution],
-          ['Assemblies',          `${project.quantity_of_assemblies} (1 first + ${num_dup_assemblies} duplicate)`],
+          ['Assemblies',          `${project.quantity_of_assemblies}${num_dup_assemblies > 0 ? ` (1 first + ${num_dup_assemblies} duplicate)` : ''}`],
           ['Unique Parts',        parts.length],
           ['Blended Margin',      quoted_price > 0 ? pct((quoted_price - total_cost) / quoted_price) : '—'],
           ...(project.material_type ? [['Material', project.material_type]] : []),
@@ -479,12 +479,12 @@ export default function QuoteView({ projectId }: Props) {
           <div className="summary-card-value">{$(quoted_price)}</div>
         </div>
         <div className="summary-card highlight">
-          <div className="summary-card-label">Duplicate Assembly Price</div>
-          <div className="summary-card-value">{$(dup_assembly_price ?? dup_assembly_cost / (1 - margin))}</div>
-        </div>
-        <div className="summary-card highlight">
           <div className="summary-card-label">First Assembly Price</div>
           <div className="summary-card-value">{$(first_assembly_price ?? first_assembly_cost / (1 - margin))}</div>
+        </div>
+        <div className="summary-card highlight">
+          <div className="summary-card-label">Duplicate Assembly Price</div>
+          <div className="summary-card-value">{$(dup_assembly_price ?? dup_assembly_cost / (1 - margin))}</div>
         </div>
       </div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, 1fr)', gap: 12, marginBottom: 24 }}>

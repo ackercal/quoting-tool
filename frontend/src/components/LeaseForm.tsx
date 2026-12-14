@@ -316,7 +316,7 @@ export default function LeaseForm({ project, onUpdate }: Props) {
       {([
         ['rpe', 'Robotic Process Engineering (RPE)', '$309,000 / unit / yr'],
         ['me',  'Manufacturing Engineering (ME)',    '$309,000 / unit / yr'],
-        ['mfg', 'Manufacturing (Weld / Fab / Fit-up)', '$221,000 / unit / yr'],
+        ['mfg', 'Manufacturing (Welding, Fabrication & Fit-up)', '$221,000 / unit / yr'],
       ] as const).map(([key, label, price]) => {
         const uKey = `support_${key}_units` as keyof Project
         const yKey = `support_${key}_years` as keyof Project

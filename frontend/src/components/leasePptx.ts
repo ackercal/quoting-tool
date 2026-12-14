@@ -93,7 +93,7 @@ export function buildLeasePptx(quote: QuoteResult): pptxgen {
   const s4 = pptx.addSlide(); s4.background = { color: BG }
   pageTitle(s4, 'Dedicated Engineering Support')
   s4.addText('Machina offers Dedicated Engineering Support in three domains:', { x: MX, y: 1.3, w: W - MX * 2, h: 0.4, fontSize: 12, color: WH, fontFace: 'Arial', isTextBox: true })
-  const domains = ['Manufacturing Engineering', 'Robotic Process Engineering', 'Manufacturing (welding, fabrication & fit-up)']
+  const domains = ['Manufacturing Engineering', 'Robotic Process Engineering', 'Manufacturing (Welding, Fabrication & Fit-up)']
   domains.forEach((d, i) => {
     const cx = MX + i * (colW + 0.2)
     s4.addShape(pptx.ShapeType.roundRect, { x: cx, y: 1.8, w: colW, h: 0.8, fill: { color: CARD }, line: { type: 'none' }, rectRadius: 0.08 })
@@ -120,13 +120,13 @@ export function buildLeasePptx(quote: QuoteResult): pptxgen {
   const s5 = pptx.addSlide(); s5.background = { color: BG }
   pageTitle(s5, 'Key Terms & Conditions')
   const terms: [string, string][] = purchase ? [
-    ['Commitment Period', 'Cell Purchase — N/A.  Cell Maintenance — mandatory for 3 years.  Training & Installation — N/A, one time only.  Dedicated Engineering Support — 1-year minimum commitment for one cell-related service (RPE or ME); manufacturing services optional.'],
+    ['Commitment Period', 'Cell Purchase — N/A.  Cell Maintenance — mandatory for the maintenance term (3-year minimum).  Training & Installation — N/A, one time only.  Dedicated Engineering Support — 1-year minimum commitment for one cell-related service (RPE or ME); manufacturing services optional.'],
     ['Customer Termination Rights', 'Customer may terminate at any time by paying the remaining amounts due for the commitment period.'],
-    ['Payment Terms (NET+30)', 'Cell Purchase — 50% upon execution of the Order Form; 40% upon completion of Factory Acceptance Testing (FAT) and notice of readiness to ship; 10% upon the earlier of (i) completion of Site Acceptance Testing (SAT) or (ii) 30 days after delivery.  Training & Installation — upon completion of Onboarding Training and SAT.  Dedicated Engineering Support — each subsequent Service Year payable in advance at the start of that year.'],
+    ['Payment Terms (Net 30)', 'Cell Purchase — 50% upon execution of the Order Form; 40% upon completion of Factory Acceptance Testing (FAT) and notice of readiness to ship; 10% upon the earlier of (i) completion of Site Acceptance Testing (SAT) or (ii) 30 days after delivery.  Training & Installation — upon completion of Onboarding Training and SAT.  Dedicated Engineering Support — each subsequent Service Year payable in advance at the start of that year.'],
   ] : [
     ['Commitment Period', 'Cell Subscription — 3-year minimum commitment.  Training & Installation — N/A, one time only.  Dedicated Engineering Support — 1-year minimum commitment for one cell-related support service (RPE or ME); manufacturing support optional.'],
     ['Customer Termination Rights', 'Customer may terminate at any time by paying the remaining amounts due for the commitment period, plus any costs associated with the return of the cell(s).'],
-    ['Payment Terms (NET+30)', 'Cell Subscription — 20% upon execution of the Order Form; remaining fees for each subsequent Subscription Year payable in advance at the start of that year.  Training & Installation — upon completion of Onboarding Training and SAT.  Dedicated Engineering Support — each subsequent Service Year payable in advance at the start of that year.'],
+    ['Payment Terms (Net 30)', 'Cell Subscription — 20% upon execution of the Order Form; remaining fees for each subsequent Subscription Year payable in advance at the start of that year.  Training & Installation — upon completion of Onboarding Training and SAT.  Dedicated Engineering Support — each subsequent Service Year payable in advance at the start of that year.'],
   ]
   const tHead = ['Item', 'Description'].map(t => ({ text: t, options: { fill: { color: OR }, color: '141414', bold: true, fontSize: 10 } }))
   const tBody = terms.map(([a, b]) => ([
