@@ -4,6 +4,7 @@ import type { QuoteResult } from '../types'
 import LeaseYearChart from './LeaseYearChart'
 import { leaseLineRows } from './leaseRows'
 import { downloadLeasePdf, buildLeaseProposal } from './leasePdf'
+import { downloadLeasePptx } from './leasePptx'
 
 interface Props { projectId: number }
 
@@ -57,6 +58,12 @@ export default function LeaseQuoteView({ projectId }: Props) {
     if (!quote) return
     setExport(true)
     try { downloadLeasePdf(quote) } finally { setExport(false) }
+  }
+
+  async function downloadPPTX() {
+    if (!quote) return
+    setExport(true)
+    try { await downloadLeasePptx(quote) } finally { setExport(false) }
   }
 
   if (loading) return <div className="loading">Calculating quote…</div>
@@ -198,7 +205,10 @@ export default function LeaseQuoteView({ projectId }: Props) {
             <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', padding: '14px 18px', borderBottom: '1px solid var(--gray-200)' }}>
               <div style={{ fontWeight: 700, fontSize: 15 }}>{quote.project.name} — Edge Factory Quote</div>
               <div style={{ display: 'flex', gap: 10, alignItems: 'center' }}>
-                <button className="btn-ghost" onClick={downloadPDF} disabled={exporting}>
+                <button className="btn-ghost" onClick={downloadPPTX} disabled={exporting} title="Editable PowerPoint (.pptx)">
+                  {exporting ? 'Exporting…' : 'Download PowerPoint'}
+                </button>
+                <button className="btn-primary" onClick={downloadPDF} disabled={exporting}>
                   {exporting ? 'Exporting…' : 'Download PDF'}
                 </button>
                 <button className="btn-ghost" onClick={() => setPreview(false)} style={{ padding: '8px 12px' }}>Close</button>
