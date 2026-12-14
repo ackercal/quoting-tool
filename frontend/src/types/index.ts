@@ -38,6 +38,7 @@ export interface Project {
   support_mfg_units?: number;
   support_mfg_years?: number;
   mfg_install_units?: number;
+  cell_install_price?: number | null;   // negotiated install total; null = list price
   lease_items?: LeaseItem[];
   lease_misc?: LeaseMisc[];
   created_at: string;

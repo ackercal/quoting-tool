@@ -65,6 +65,8 @@ def init_db():
         support_mfg_years       INTEGER NOT NULL DEFAULT 0,
         -- Manufacturing (weld/fab/fit-up) installation & training units (lease only)
         mfg_install_units       INTEGER NOT NULL DEFAULT 0,
+        -- Negotiated Cell Installation & Training total (lease only); NULL = list price
+        cell_install_price      REAL,
         created_at              TEXT    DEFAULT (datetime('now')),
         updated_at              TEXT    DEFAULT (datetime('now'))
     );
@@ -300,6 +302,8 @@ def init_db():
         "ALTER TABLE projects ADD COLUMN support_mfg_units INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE projects ADD COLUMN support_mfg_years INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE projects ADD COLUMN mfg_install_units INTEGER NOT NULL DEFAULT 0",
+        # Negotiated Cell Installation & Training total override (v1.17); NULL = list price
+        "ALTER TABLE projects ADD COLUMN cell_install_price REAL",
     ]:
         try:
             c.execute(migration)

@@ -185,6 +185,7 @@ class ProjectCreate(BaseModel):
     support_mfg_units: Optional[int] = None
     support_mfg_years: Optional[int] = None
     mfg_install_units: Optional[int] = None
+    cell_install_price: Optional[float] = None  # negotiated install total; None = list price
     # authorship & visibility (author is set from identity on create;
     # author/access_tag are editable by an admin on update)
     author_email: Optional[str] = None
@@ -353,8 +354,8 @@ def create_project(data: ProjectCreate, user: dict = Depends(current_user)):
             labor_constants,internal_notes,is_active,author_email,author_name,access_tag,project_code,quote_status,
             business_model,lease_years,machina_branch,lease_mode,
             support_me_units,support_me_years,support_rpe_units,support_rpe_years,
-            support_mfg_units,support_mfg_years,mfg_install_units)
-           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
+            support_mfg_units,support_mfg_years,mfg_install_units,cell_install_price)
+           VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)""",
         (data.name, data.quantity_of_assemblies, data.material_type, data.ht_type,
          data.internal_margin, data.year_of_execution, data.assembly_pp_internal,
          data.assembly_pp_external, data.assembly_first_part_setup,
@@ -365,7 +366,7 @@ def create_project(data: ProjectCreate, user: dict = Depends(current_user)):
          data.quote_status or "Open",
          data.business_model if data.business_model in ("parts", "lease") else "parts",
          max(int(data.lease_years or 3), 3), data.machina_branch, lease_mode,
-         me_u, me_y, rpe_u, rpe_y, mfg_u, mfg_y, mfg_install),
+         me_u, me_y, rpe_u, rpe_y, mfg_u, mfg_y, mfg_install, data.cell_install_price),
     )
     pid = c.lastrowid
     # Serial is derived from the id so it is unique and never collides.
@@ -438,7 +439,7 @@ def update_project(pid: int, data: ProjectUpdate, user: dict = Depends(current_u
            author_email=?,author_name=?,access_tag=?,project_code=?,quote_status=?,
            business_model=?,lease_years=?,machina_branch=?,lease_mode=?,
            support_me_units=?,support_me_years=?,support_rpe_units=?,support_rpe_years=?,
-           support_mfg_units=?,support_mfg_years=?,mfg_install_units=?,
+           support_mfg_units=?,support_mfg_years=?,mfg_install_units=?,cell_install_price=?,
            updated_at=datetime('now')
            WHERE id=?""",
         (data.name, data.quantity_of_assemblies, data.material_type, data.ht_type,
@@ -454,7 +455,7 @@ def update_project(pid: int, data: ProjectUpdate, user: dict = Depends(current_u
          _keep(data.support_me_units, "support_me_units"), _keep(data.support_me_years, "support_me_years"),
          _keep(data.support_rpe_units, "support_rpe_units"), _keep(data.support_rpe_years, "support_rpe_years"),
          _keep(data.support_mfg_units, "support_mfg_units"), _keep(data.support_mfg_years, "support_mfg_years"),
-         _keep(data.mfg_install_units, "mfg_install_units"), pid),
+         _keep(data.mfg_install_units, "mfg_install_units"), data.cell_install_price, pid),
     )
     conn.commit()
     row = conn.execute("SELECT * FROM projects WHERE id=?", (pid,)).fetchone()
@@ -855,6 +856,7 @@ def _inputs_fingerprint(p: dict, parts_data: list[dict], lease_items: Optional[l
             "project_code": p.get("project_code"),
             "lease_years": int(p.get("lease_years") or 3),
             "lease_mode": p.get("lease_mode") or "subscription",
+            "cell_install_price": p.get("cell_install_price"),
             "support": {k: int(p.get(k) or 0) for k in (
                 "support_me_units", "support_me_years", "support_rpe_units", "support_rpe_years",
                 "support_mfg_units", "support_mfg_years", "mfg_install_units")},

@@ -77,6 +77,12 @@ export default function LeaseForm({ project, onUpdate }: Props) {
 
   const selectedCode = codes.find(c => c.code === form.project_code) || null
   const set = (key: keyof Project, value: unknown) => setForm(f => ({ ...f, [key]: value }))
+  const purchase = (form.lease_mode ?? 'subscription') === 'purchase'
+  const totalCells = qty.Small + qty.Medium + qty.Large
+  const CELL_INSTALL = 103000
+  const installList = totalCells * CELL_INSTALL
+  const installPrice = form.cell_install_price ?? installList
+  const installDiscounted = form.cell_install_price != null && form.cell_install_price < installList
 
   // Auto-save project-level fields (name, status, code link, lease length).
   useEffect(() => {
@@ -233,18 +239,18 @@ export default function LeaseForm({ project, onUpdate }: Props) {
       <div className="section-heading">Commitment</div>
       <div className="form-grid">
         <div className="field">
-          <label>Commitment Length (years) <span className="required">*</span></label>
+          <label>{purchase ? 'Years of Maintenance' : 'Commitment Length (years)'} <span className="required">*</span></label>
           <NumInput min={3} step={1} value={form.lease_years ?? 3}
             onChange={v => set('lease_years', Math.max(3, Math.round(v)))} />
-          <div className="field-hint">Minimum 3 years.</div>
+          <div className="field-hint">{purchase ? 'Minimum 3 years of mandatory Cell Maintenance.' : 'Minimum 3 years.'}</div>
         </div>
       </div>
 
       <div className="section-heading">RoboCraftsman Cells</div>
       <div className="field-hint" style={{ marginTop: -4, marginBottom: 10 }}>
-        {(form.lease_mode ?? 'subscription') === 'purchase'
-          ? 'One-time purchase price per cell, plus mandatory annual Cell Maintenance (graduated by total cell count). Installation & Training is added automatically.'
-          : 'Annual subscription per cell (graduated by total cell count); price includes cell maintenance. Installation & Training is added automatically.'}
+        {purchase
+          ? 'One-time purchase price per cell (graduated by total cell count).'
+          : 'Annual subscription per cell (graduated by total cell count); price includes cell maintenance.'}
       </div>
       <div style={{ marginBottom: 8 }}>
         {ROBOT_SLOTS.map(s => (
@@ -256,6 +262,44 @@ export default function LeaseForm({ project, onUpdate }: Props) {
           </div>
         ))}
       </div>
+
+      <div className="section-heading">Cell Installation &amp; Training</div>
+      <div className="field-hint" style={{ marginTop: -4, marginBottom: 10 }}>
+        Required — one installation &amp; training per cell. List price $103,000 per cell. Enter a negotiated price for multi-cell discount deals.
+      </div>
+      <div style={{ maxWidth: 520 }}>
+        <div style={qtyRow}>
+          <span style={{ fontSize: 14, color: 'var(--gray-800)' }}>Cells to install</span>
+          <span style={{ fontSize: 14, fontWeight: 600, color: 'var(--gray-700)' }}>{totalCells}</span>
+        </div>
+        <div style={{ ...qtyRow, borderBottom: 'none', alignItems: 'flex-end' }}>
+          <div>
+            <span style={{ fontSize: 14, color: 'var(--gray-800)' }}>Installation &amp; Training price ($)</span>
+            <div style={{ fontSize: 11.5, color: 'var(--gray-400)' }}>
+              List: ${installList.toLocaleString()} ({totalCells} × $103,000)
+              {installDiscounted && <span style={{ color: '#256a3a', fontWeight: 600 }}> · {Math.round((1 - (form.cell_install_price! / installList)) * 100)}% discount</span>}
+            </div>
+          </div>
+          <div className="field" style={{ width: 150 }}>
+            <NumInput min={0} step={1000} value={installPrice} onChange={v => set('cell_install_price', Math.max(0, Math.round(v)))} />
+          </div>
+        </div>
+        {form.cell_install_price != null && (
+          <button onClick={() => set('cell_install_price', null)}
+            style={{ fontSize: 12, border: 'none', background: 'none', color: 'var(--orange, #FF9900)', cursor: 'pointer', padding: 0, marginTop: 4 }}>
+            Reset to list price
+          </button>
+        )}
+      </div>
+
+      {purchase && (
+        <>
+          <div className="section-heading">Cell Maintenance</div>
+          <div className="field-hint" style={{ marginTop: -4 }}>
+            Mandatory with a purchase — {totalCells} cell(s), annual (graduated by cell count), for {form.lease_years ?? 3} years (3 minimum). Priced automatically in the quote. In a subscription this is already included in the cell fee.
+          </div>
+        </>
+      )}
 
       <div className="section-heading">Laser Welding</div>
       <div style={qtyRow}>

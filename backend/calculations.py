@@ -812,10 +812,19 @@ def calc_lease_quote(project: dict, lease_items: list[dict], lease_misc: list[di
                              "Cell and associated Machina software to operate the cell. Excludes shipping.",
                              LEASE_BUY_CELL_PRICE[model], qty)
 
-    # 2) Cell Installation & Training (one-time, per cell).
-    push_onetime("cell_install", "RoboCraftsman Installation & Training",
-                 "Installation of all cells and training of onsite staff.",
-                 LEASE_CELL_INSTALL, total_cells)
+    # 2) Cell Installation & Training (one-time, per cell; required). A negotiated total
+    #    (cell_install_price) overrides the list price for multi-cell discount deals (e.g. SDF).
+    if total_cells:
+        list_total = LEASE_CELL_INSTALL * total_cells
+        override = project.get("cell_install_price")
+        inst_total = float(override) if override is not None and float(override) >= 0 else list_total
+        desc = "Installation of all cells and training of onsite staff."
+        if inst_total < list_total:
+            desc += f" Reflects a negotiated discount from the ${list_total:,.0f} list price."
+        lines.append({"sku": "cell_install", "label": "RoboCraftsman Installation & Training",
+                      "description": desc, "unit_price": inst_total / total_cells,
+                      "quantity": total_cells, "term": "One-time", "years": 0, "recurring": False,
+                      "year1": inst_total, "total": inst_total})
 
     # 3) Cell Maintenance (purchase only — annual, graduated, mandatory).
     if mode == "purchase" and total_cells:
