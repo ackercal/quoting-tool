@@ -168,7 +168,12 @@ def init_db():
         created_at  TEXT    DEFAULT (datetime('now')),
         user_email  TEXT,
         user_name   TEXT,
-        summary     TEXT
+        summary     TEXT,
+        -- Field-level change (null for action events like create/archive)
+        scope       TEXT,
+        field       TEXT,
+        old_value   TEXT,
+        new_value   TEXT
     );
     CREATE INDEX IF NOT EXISTS idx_edits_project ON project_edits(project_id);
 
@@ -313,6 +318,11 @@ def init_db():
         "ALTER TABLE projects ADD COLUMN archived INTEGER NOT NULL DEFAULT 0",
         "ALTER TABLE projects ADD COLUMN archived_at TEXT",
         "ALTER TABLE projects ADD COLUMN archived_by TEXT",
+        # Field-level edit history (v1.17)
+        "ALTER TABLE project_edits ADD COLUMN scope TEXT",
+        "ALTER TABLE project_edits ADD COLUMN field TEXT",
+        "ALTER TABLE project_edits ADD COLUMN old_value TEXT",
+        "ALTER TABLE project_edits ADD COLUMN new_value TEXT",
     ]:
         try:
             c.execute(migration)

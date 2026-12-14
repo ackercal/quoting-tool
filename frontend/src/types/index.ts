@@ -214,6 +214,10 @@ export interface ProjectEdit {
   user_email: string | null;
   user_name: string | null;
   summary: string | null;
+  scope?: string | null;      // null for project-level / action events; "Part: <name>" for part edits
+  field?: string | null;      // field label for a field-level change
+  old_value?: string | null;
+  new_value?: string | null;
 }
 
 export interface QuoteResult {

@@ -773,7 +773,7 @@ export default function QuoteView({ projectId }: Props) {
           <span className="quote-section-title">User Change History</span>
         </div>
         <div style={{ fontSize: 12, color: 'var(--gray-500)', padding: '12px 16px 14px', lineHeight: 1.6 }}>
-          Who changed this quote's inputs, and when. (App/pricing updates are not shown here — see App Update History above.)
+          Who changed this quote's inputs, what changed (before → after), and when. (App/pricing updates are not shown here — see App Update History above.)
         </div>
         {edits === null ? (
           <div style={{ fontSize: 13, color: 'var(--gray-500)', padding: '6px 16px' }}>Loading…</div>
@@ -789,7 +789,17 @@ export default function QuoteView({ projectId }: Props) {
                 <tr key={e.id}>
                   <td style={{ whiteSpace: 'nowrap' }}>{fmtWhen(e.created_at)}</td>
                   <td>{e.user_name || e.user_email || '—'}</td>
-                  <td style={{ color: 'var(--gray-600)' }}>{e.summary || '—'}</td>
+                  <td style={{ color: 'var(--gray-600)' }}>
+                    {e.field ? (
+                      <span>
+                        {e.scope ? <span style={{ color: 'var(--gray-400)' }}>{e.scope} · </span> : null}
+                        <strong style={{ color: 'var(--gray-700)' }}>{e.field}</strong>{': '}
+                        <span style={{ color: '#c0392b' }}>{e.old_value}</span>
+                        {' → '}
+                        <span style={{ color: '#256a3a' }}>{e.new_value}</span>
+                      </span>
+                    ) : (e.summary || '—')}
+                  </td>
                 </tr>
               ))}
             </tbody>

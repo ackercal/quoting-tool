@@ -458,7 +458,11 @@ def update_project(pid: int, data: ProjectUpdate, user: dict = Depends(current_u
     conn.close()
     # Quote is a frozen snapshot: inputs save here, but the quote only regenerates when
     # the user clicks "Update quote" (get_quote flags it out of date via inputs_stale).
-    _log_edit(pid, user, "Edited project settings")
+    changes = _diff_fields(existing, data, _PROJECT_FIELD_LABELS)
+    if changes:
+        _log_field_edits(pid, user, None, changes)
+    else:
+        _log_edit(pid, user, "Edited project settings")
     return row_to_dict(row)
 
 
@@ -606,6 +610,7 @@ def create_part(pid: int, data: PartCreate, user: dict = Depends(current_user)):
 @app.put("/parts/{part_id}")
 def update_part(part_id: int, data: PartUpdate, user: dict = Depends(current_user)):
     conn = get_conn()
+    old_part = conn.execute("SELECT * FROM parts WHERE id=?", (part_id,)).fetchone()
     conn.execute(
         """UPDATE parts SET
            name=?,quantity_per_assembly=?,
@@ -639,7 +644,11 @@ def update_part(part_id: int, data: PartUpdate, user: dict = Depends(current_use
     conn2.execute("UPDATE projects SET updated_at=datetime('now') WHERE id=?", (p["project_id"],))
     conn2.commit()
     conn2.close()
-    _log_edit(p["project_id"], user, f"Edited part '{p['name']}'")
+    changes = _diff_fields(old_part, data, _PART_FIELD_LABELS) if old_part else []
+    if changes:
+        _log_field_edits(p["project_id"], user, f"Part: {p['name']}", changes)
+    else:
+        _log_edit(p["project_id"], user, f"Edited part '{p['name']}'")
     return p
 
 
@@ -990,6 +999,79 @@ def _log_edit(pid: int, user: dict, summary: str) -> None:
         print(f"[log_edit] project {pid} failed: {e}")
 
 
+# Human labels for the input fields we track in the per-quote change history.
+_PROJECT_FIELD_LABELS = {
+    "name": "Quote name", "quantity_of_assemblies": "Assemblies", "material_type": "Material",
+    "internal_margin": "Internal margin", "year_of_execution": "Year of execution",
+    "assembly_pp_internal": "Assembly post-processing (internal)", "assembly_pp_external": "Assembly post-processing (external)",
+    "assembly_first_part_setup": "First-assembly setup", "setup_splitting_hrs": "Setup splitting (hrs)",
+    "shipping_cost": "Shipping cost", "osp_margin": "OSP margin", "labor_constants": "Labor model",
+    "machina_branch": "Machina Vertical", "project_code": "Billing Code", "quote_status": "Status",
+    "lease_years": "Commitment length", "lease_mode": "Edge Factory model",
+    "support_me_units": "ME support units", "support_me_years": "ME support years",
+    "support_rpe_units": "RPE support units", "support_rpe_years": "RPE support years",
+    "support_mfg_units": "Mfg support units", "support_mfg_years": "Mfg support years",
+    "mfg_install_units": "Manufacturing install units", "cell_install_price": "Cell install price",
+}
+_PART_FIELD_LABELS = {
+    "name": "Part name", "quantity_per_assembly": "Qty per assembly",
+    "forming_time_hrs": "Forming time (hrs)", "scanning_time_hrs": "Scanning time (hrs)", "cutting_time_hrs": "Cutting time (hrs)",
+    "est_pre_if_procedures": "Pre-IF trials", "est_if_procedures": "IF trials",
+    "parts_per_sheet": "Parts per sheet", "cost_per_sheet": "Cost per sheet", "ht_cost_per_part": "Heat-treat cost",
+    "unistrut": "Unistrut", "robot_strength": "Robot size", "pp_internal": "Post-processing (internal)", "pp_external": "Post-processing (external)",
+    "first_part_additional_setup": "First-part extra setup", "setup_skirt_path_plan_sim_hrs": "Skirt / path-plan / sim (hrs)",
+    "shipping_cost_per_part": "Shipping per part", "manufacturing_method": "Manufacturing method",
+    "other_mfg_cost": "Other mfg cost", "other_mfg_cost_dup": "Other mfg cost (duplicate)",
+}
+
+
+def _fmt_val(v) -> str:
+    if v is None:
+        return "—"
+    if isinstance(v, float):
+        return f"{v:g}"
+    return str(v)
+
+
+def _diff_fields(old_row, data, labels: dict):
+    """Return [(label, old_str, new_str)] for tracked fields whose value changed.
+    A new value of None means 'not provided' and is skipped (no change logged)."""
+    changes = []
+    old_keys = set(old_row.keys()) if hasattr(old_row, "keys") else set()
+    for f, label in labels.items():
+        if not hasattr(data, f):
+            continue
+        new = getattr(data, f)
+        if new is None:
+            continue
+        old = old_row[f] if f in old_keys else None
+        # Compare numerically where possible so 3 vs 3.0 isn't a change.
+        try:
+            same = float(old) == float(new)
+        except (TypeError, ValueError):
+            same = (old or "") == (new or "") if isinstance(new, str) else old == new
+        if not same:
+            changes.append((label, _fmt_val(old), _fmt_val(new)))
+    return changes
+
+
+def _log_field_edits(pid: int, user: dict, scope: Optional[str], changes) -> None:
+    """Record field-level before/after rows (best-effort)."""
+    if not changes:
+        return
+    try:
+        conn = get_conn()
+        for label, old, new in changes:
+            conn.execute(
+                "INSERT INTO project_edits (project_id, user_email, user_name, scope, field, old_value, new_value) VALUES (?,?,?,?,?,?,?)",
+                (pid, user.get("email"), user.get("display_name") or user.get("_name"), scope, label, old, new),
+            )
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        print(f"[log_field_edits] project {pid} failed: {e}")
+
+
 def _apply_pricing(rates: dict, labor_era: str):
     """Temporarily patch the calc module's pricing constants (rates + labor/part tables) to a
     historical set. Returns a restore() callable. Robot-improvement / trial / project-hours and
@@ -1203,6 +1285,7 @@ def refresh_quote(pid: int, user: dict = Depends(current_user)):
                            created_by=user["email"])
     conn.commit()
     conn.close()
+    _log_edit(pid, user, "Updated quote (adopted current pricing)")
     return {"ok": True, "snapshot_id": sid, "quoted_price": result.get("quoted_price")}
 
 
